@@ -1,9 +1,13 @@
-// The page. A placeholder until the labelling tool is built.
+import { useState } from 'preact/hooks';
+import { Labeler } from './Labeler';
+import { Setup, type Start } from './Setup';
+
 export function App() {
-  return (
-    <main style={{ font: '16px/1.5 system-ui, sans-serif', maxWidth: '40rem', margin: '4rem auto', padding: '0 1rem' }}>
-      <h1>web-labeler</h1>
-      <p>A video labelling tool that runs in the browser. It is not built yet.</p>
-    </main>
+  const [start, setStart] = useState<Start | null>(null);
+  const [notice, setNotice] = useState('');
+  return start ? (
+    <Labeler start={start} onExit={(message) => { setNotice(message); setStart(null); }} />
+  ) : (
+    <Setup notice={notice} onStart={(s) => { setNotice(''); setStart(s); }} />
   );
 }

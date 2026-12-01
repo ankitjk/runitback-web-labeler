@@ -16,7 +16,7 @@
 
 import type { Segment } from './segments';
 
-/** A group of labels (RunItBack calls it a game). Other fields are kept as they are. */
+/** A group of labels (the format calls the list `games`). Other fields are kept as they are. */
 export interface Game {
   game_number: number;
   start_sec: number;
