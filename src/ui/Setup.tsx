@@ -5,6 +5,7 @@ import { kept, sameFile, type Kept } from '../core/autosave';
 import { loadFile, type LabelFile } from '../core/file';
 import { checkHandle } from '../core/handle';
 import { loadSchema, type Schema } from '../core/schema';
+import { readRate } from '../core/time';
 import { videoId, watchUrl } from '../core/youtube';
 import { browserStore, remember, remembered } from './storage';
 
@@ -21,11 +22,17 @@ export interface Start {
   schemaUrl: string;
   source: Source;
   handle: string;
+  /** The video's frame rate, when the project's link gives it (`fps=` in the address). */
+  fps: number | null;
   /** Null starts a new, empty label file. */
   labels: Labels | null;
 }
 
 const params = new URLSearchParams(location.search);
+// A project that hands out links can put the video's frame rate in them, since
+// YouTube's player does not report it: ...&v=<video>&fps=60
+const fpsText = params.get('fps');
+const fpsGiven = fpsText === null ? null : readRate(fpsText);
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const count = (file: LabelFile) => file.games.reduce((n, g) => n + g.labels.length, 0);
 
@@ -74,6 +81,7 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
   async function start(pick: (id: string) => Source) {
     setError('');
     if (!id) return setError('Paste the address of the YouTube video first, for example https://www.youtube.com/watch?v=…');
+    if (fpsText !== null && fpsGiven === null) return setError(`The link's frame rate, fps=${fpsText}, is not a frame rate. Ask the project for a correct link, or remove it from the address.`);
     if (!schemaUrl.trim()) return setError('Enter the address of the schema file. The project you are labelling for gives you this.');
     let name: string;
     try {
@@ -114,7 +122,7 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
       const schema = loadSchema(data, address);
       remember('web-labeler:schema', schemaUrl.trim());
       remember('web-labeler:handle', name);
-      onStart({ schema, schemaUrl: address, source: pick(id), handle: name, labels });
+      onStart({ schema, schemaUrl: address, source: pick(id), handle: name, fps: fpsGiven, labels });
     } catch (e) {
       setError(message(e));
     } finally {
@@ -138,7 +146,7 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
       <label>
         YouTube video
         <input type="text" value={video} onInput={(e) => setVideo(e.currentTarget.value)} placeholder="https://www.youtube.com/watch?v=…" />
-        <small>{video && !id ? 'This does not look like a YouTube address.' : id ? `Video id: ${id}. The label file will be ${id}.json.` : 'The label file is named after the video.'}</small>
+        <small>{video && !id ? 'This does not look like a YouTube address.' : id ? `Video id: ${id}. The label file will be ${id}.json.${fpsGiven ? ` Frame rate from the link: ${Math.round(fpsGiven * 1000) / 1000}.` : ''}` : 'The label file is named after the video.'}</small>
       </label>
 
       <label>

@@ -167,10 +167,10 @@ their hooks or skills exist here.
 
 The labelling screen works in both modes and saves: a downloaded file, a copy
 kept in the browser, the handle, `mode`, `labelled_by`, and the refusals when
-a file is opened (gold on YouTube among them). Still to do, in order: the
-rest of the YouTube-mode checks (quality warning, `youtube_quality`, noticing
-when the embedded player has moved to another video), the checks before a
-file is sent, then the GitHub Pages deploy. Nothing in the page can mark a
+a file is opened (gold on YouTube among them). The YouTube-mode checks exist: the
+low-quality warning, `youtube_quality`, stopping while the embedded player
+shows another video, and a frame rate supplied by the link (`fps=`). Still to
+do, in order: the checks before a file is sent, then the GitHub Pages deploy. Nothing in the page can mark a
 file gold; when that is added, it must refuse while any game has
 `mode: "youtube"`. The page has no automated tests: it was checked by
 driving it in headless Chrome with a throwaway script. The README lists the modes and

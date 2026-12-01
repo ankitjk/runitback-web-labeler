@@ -4,13 +4,14 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fileName, fileText, keep, keptAt } from '../core/autosave';
 import type { LabelFile } from '../core/file';
+import { check, trusted, watch } from '../core/guard';
 import { commandFor } from '../core/keys';
 import { exampleUrl, type GroupField } from '../core/schema';
 import { describe } from '../core/segments';
 import * as session from '../core/session';
 import type { Recorder, Session } from '../core/session';
-import { frameAt, frameTime, roundTime } from '../core/time';
-import { watchUrl } from '../core/youtube';
+import { frameAt, frameTime, roundTime, snapFrame } from '../core/time';
+import { knownQuality, lowQuality, qualityLabel, watchUrl } from '../core/youtube';
 import { Markdown } from './Markdown';
 import { createLocalPlayer, createYouTubePlayer, type Player } from './players';
 import type { Start } from './Setup';
@@ -40,14 +41,19 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const [saved, setSaved] = useState(false); // a download was started in this session
   // Times are stored as frame starts at this rate. The session holds it, so it is recorded with the labels.
   const fps = state?.by.fps ?? 60;
+  // A stream below 720p showed 30 pictures a second in the one measurement made (README), so on a
+  // faster grid only every second frame has its own picture: step and mark on those.
+  const low = lowQuality(state?.by.quality);
+  const stride = low && fps >= 50 && fps <= 60 ? 2 : 1;
+  const frozen = !!state?.stopped; // the player is showing another video: no control acts on it
   const [rate, setRate] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [panel, setPanel] = useState<string | null>(null); // a class id, or 'guide'
   const [choosing, setChoosing] = useState<GroupField | null>(null);
 
   // The newest values, for the key handler and the drawing loop.
-  const live = useRef({ state, player, fps, choosing });
-  live.current = { state, player, fps, choosing };
+  const live = useRef({ state, player, fps, choosing, stride });
+  live.current = { state, player, fps, choosing, stride };
 
   const colors = useMemo(() => new Map(schema.classes.map((c) => [c.id, c.color])), [schema]);
   const colorOf = (cls: string) => colors.get(cls) ?? UNKNOWN_CLASS;
@@ -64,7 +70,10 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         if (source.kind === 'youtube') made = await createYouTubePlayer(box.current, source.id);
         else ({ player: made, fps: rateFound } = await createLocalPlayer(box.current, source.file));
         if (cancelled) return made.destroy();
-        const by: Recorder = { handle, mode: source.kind, duration: roundTime(made.duration), fps: rateFound ?? 60, fpsFrom: rateFound !== null ? 'video' : 'unset', resolution: made.resolution() };
+        const by: Recorder = {
+          handle, mode: source.kind, duration: roundTime(made.duration), ...session.chooseRate(source.kind, rateFound, start.fps),
+          quality: source.kind === 'youtube' ? made.quality() : null, qualitySeen: source.kind === 'youtube' ? made.quality() : null, resolution: made.resolution(),
+        };
         // A file that disagrees with this video, schema or mode is refused here, and the first screen shows why.
         const opened = start.labels
           ? session.openSession(start.labels.file, start.labels.name, source.id, schema, by)
@@ -131,11 +140,11 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
 
   /** The playhead as a stored time: the start of the frame on screen. */
   const now = () => {
-    const { player: p, fps: f } = live.current;
-    return p ? frameTime(p.frame(f), f) : 0;
+    const { player: p, fps: f, stride: n } = live.current;
+    return p ? frameTime(snapFrame(p.frame(f), n), f) : 0;
   };
   const act = (step: (s: Session, t: number) => Session) => setState((s) => (s ? step(s, now()) : s));
-  const seekTime = (t: number) => live.current.player?.seekFrame(frameAt(Math.max(0, t), live.current.fps), live.current.fps);
+  const seekTime = (t: number) => !live.current.state?.stopped && live.current.player?.seekFrame(frameAt(Math.max(0, t), live.current.fps), live.current.fps);
 
   // Keys.
   useEffect(() => {
@@ -152,6 +161,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         e.preventDefault(); // or the browser offers to save the page itself
         return save();
       }
+      if (s.stopped !== null) return e.preventDefault(); // the player is showing another video: no key acts on it
       if (dialog) {
         // While the chooser is open, only Esc does anything, so no key edits behind it.
         if (key === 'Escape') setChoosing(null);
@@ -163,11 +173,12 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
       }
       // AltGr (which some keyboards need for [ and ]) reports as Ctrl+Alt: let it through.
       if ((e.ctrlKey || e.metaKey || e.altKey) && !e.getModifierState('AltGraph')) return;
-      const step = (frames: number) => p.seekFrame(p.frame(f) + frames, f);
+      const n = live.current.stride;
+      const step = (frames: number) => p.seekFrame(snapFrame(p.frame(f), n) + frames * n, f);
       const handlers: Record<string, () => void> = {
         ' ': () => (p.playing() ? p.pause() : p.play()),
-        ArrowLeft: () => step(p.playing() ? -Math.round(f) : -1),
-        ArrowRight: () => step(p.playing() ? Math.round(f) : 1),
+        ArrowLeft: () => step(p.playing() ? -Math.round(f / n) : -1),
+        ArrowRight: () => step(p.playing() ? Math.round(f / n) : 1),
         s: () => act(session.mark),
         e: () => act(session.close),
         c: () => act(session.startChange),
@@ -226,7 +237,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     const { state: s, player: p, fps: f } = live.current;
     if (!s || !p) return null;
     const g = session.currentGroup(s);
-    return { labels: g.labels, groupStart: g.start_sec, groupEnd: g.end_sec, playhead: p.frame(f) / f, pending: s.pending, selected: s.selected, colorOf, windowSecs };
+    return { labels: g.labels, groupStart: g.start_sec, groupEnd: g.end_sec, playhead: snapFrame(p.frame(f), live.current.stride) / f, pending: s.pending, selected: s.selected, colorOf, windowSecs };
   };
   useEffect(() => {
     let handle = 0;
@@ -234,7 +245,27 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
       handle = requestAnimationFrame(tick);
       const { state: s, player: p, fps: f } = live.current;
       if (!s || !p) return;
-      const frame = p.frame(f);
+      // The embedded player can move to another video by itself. core/guard.ts decides what to do
+      // about what the player reports; until it trusts the player again, nothing below runs.
+      if (p.kind === 'youtube') {
+        const { guard: g, act: todo } = check(guard.current, { showing: p.showing(), frame: p.frame(f), state: p.state() }, performance.now());
+        guard.current = g;
+        const other = g.other ? `another video (${g.other})` : 'a video it does not name';
+        if (todo === 'stop' || todo === 'load') {
+          p.restore(g.frame / f);
+          const stuck = g.asked > 3 ? ' It is not coming back: save your labels, close the video and open it again.' : '';
+          setState((x) => (x ? session.stop(x, `YouTube is showing ${other}. Loading ${source.id} again…${stuck}`) : x));
+        } else if (todo === 'play') p.play();
+        else if (todo === 'settle') {
+          p.pause();
+          p.seekFrame(g.frame, f);
+        } else if (todo === 'resume') {
+          setState((x) => (x ? session.resume(x, `YouTube had moved to ${other}. ${source.id} is loaded again where you were, and no label was changed.`) : x));
+        }
+        if (!trusted(g) || todo === 'resume') return;
+        if (p.quality() !== s.by.quality) setState((x) => (x ? session.setQuality(x, p.quality()) : x));
+      }
+      const frame = snapFrame(p.frame(f), live.current.stride);
       const t = frame / f;
       if (timeLabel.current) timeLabel.current.textContent = `${clock(t)} / ${clock(p.duration)}   frame ${frame}`;
       if (slider.current && !dragging.current) slider.current.value = String(frame);
@@ -249,13 +280,14 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     handle = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(handle);
   }, []);
+  const guard = useRef(watch(source.id));
   const playingRef = useRef(playing);
   playingRef.current = playing;
 
   const onStripClick = (windowSecs: number | null) => (e: MouseEvent) => {
     const st = stripState(windowSecs);
     const canvas = e.currentTarget as HTMLCanvasElement;
-    if (!st) return;
+    if (!st || live.current.state?.stopped) return;
     const t = timeAt(st, e.offsetX, canvas.clientWidth);
     seekTime(t);
     const index = st.labels.findIndex((seg) => seg.start_sec <= t && t < seg.end_sec);
@@ -287,7 +319,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
       <header>
         <strong>{schema.project}</strong>
         <span>{source.id}</span>
-        <span>{source.kind === 'youtube' ? 'YouTube player' : 'Local file'}{player ? ` · ${player.quality()}` : ''}</span>
+        <span>{source.kind === 'youtube' ? `YouTube player${knownQuality(state?.by.quality) ? ` · ${qualityLabel(state?.by.quality ?? '')}` : ''}` : `Local file${player ? ` · ${player.quality()}` : ''}`}</span>
         {current && <span>{cap(group)} {current.game_number} of {state?.file.games.length}</span>}
         {current && schema.groupFields.map((f) => (
           <button class="field" title={`Key ${f.key}`} onClick={() => setChoosing(f)}>
@@ -307,23 +339,31 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
       <div class="left">
         <div class="video" ref={box}>{!player && <p class="loading">Loading the video…</p>}</div>
         <input
-          class="timeline" type="range" min="0" step="1" ref={slider}
+          class="timeline" type="range" min="0" step="1" ref={slider} disabled={frozen}
           max={player ? Math.max(0, Math.ceil(player.duration * fps) - 1) : 0}
           onPointerDown={() => (dragging.current = true)}
           onPointerUp={() => (dragging.current = false)}
           onInput={(e) => player?.seekFrame(Number(e.currentTarget.value), fps)}
           aria-label="Position in the video"
         />
+        {state?.stopped && <p class="alarm" role="alert">{state.stopped.reason} The keys and the player's controls are off until it is back.</p>}
+        {low && !state?.stopped && (
+          <p class="alarm" role="alert">
+            YouTube is showing a low-quality stream: {qualityLabel(state?.by.quality ?? '')}. Small details are hard to see, and a mark may be a frame off.
+            YouTube picks the quality from the size of the player and your connection: make this window larger, or open a downloaded copy instead.
+            {stride > 1 && ' The arrow keys move two frames at a time: when measured, a 360p stream showed only every second frame.'}
+          </p>
+        )}
         <div class="controls">
-          <button onClick={() => (player?.playing() ? player.pause() : player?.play())}>{playing ? 'Pause' : 'Play'}</button>
+          <button disabled={frozen} onClick={() => (player?.playing() ? player.pause() : player?.play())}>{playing ? 'Pause' : 'Play'}</button>
           <span class="time" ref={timeLabel}>0:00.00</span>
           <label>Speed
-            <select value={String(rate)} onChange={(e) => { const r = Number(e.currentTarget.value); setRate(r); player?.setRate(r); e.currentTarget.blur(); }}>
+            <select value={String(rate)} disabled={frozen} onChange={(e) => { const r = Number(e.currentTarget.value); setRate(r); player?.setRate(r); e.currentTarget.blur(); }}>
               {RATES.map((r) => <option value={String(r)}>{r}x</option>)}
             </select>
           </label>
           <label title="Label times are stored as frame starts at this rate. It cannot be changed once labelling has begun.">Frames per second
-            <select value={mustChoose ? '' : String(fps)} disabled={!state || state.changes > 0 || 'fps' in state.file} onChange={(e) => { const r = Number(e.currentTarget.value); if (r > 0) setState((x) => (x ? session.setFrameRate(x, r) : x)); e.currentTarget.blur(); }}>
+            <select value={mustChoose ? '' : String(fps)} disabled={!state || state.changes > 0 || 'fps' in state.file || state.by.fpsFrom === 'project'} onChange={(e) => { const r = Number(e.currentTarget.value); if (r > 0) setState((x) => (x ? session.setFrameRate(x, r) : x)); e.currentTarget.blur(); }}>
               {mustChoose && <option value="">choose…</option>}
               {[...new Set([...FRAME_RATES, fps])].sort((a, b) => a - b).map((r) => <option value={String(r)}>{Math.round(r * 1000) / 1000}</option>)}
             </select>
@@ -334,6 +374,8 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
             ? <span class="note">measured from the video file</span>
             : mustChoose
             ? <span class="note warn">could not be measured: choose the video's frame rate before you can label</span>
+            : state.by.fpsFrom === 'project'
+            ? <span class="note">given by the project's link</span>
             : state.by.fpsFrom === 'person'
             ? <span class="note">set by you</span>
             : <span class="note warn">not reported by the player: set it to the video's frame rate before you start</span>)}
