@@ -125,8 +125,8 @@ for a confirmed false alarm.
 
 | Path | Holds |
 |---|---|
-| `src/core/` | Format logic: no browser code. `file.ts` loads and saves, `segments.ts` holds the five edits, `time.ts` the stored times |
-| `test/` | The case runner and the copied cases |
+| `src/core/` | Format logic: no browser code. `file.ts` loads and saves a label file, `segments.ts` holds the five edits, `time.ts` the stored times, `schema.ts` checks a schema, `keys.ts` lists the tool's own keys |
+| `test/` | The case runner, the copied cases, and a made-up schema for tests (`fixtures/schema.json`) |
 | `src/ui/` | The page (Preact) |
 | `measure/` | The timing measurement: a standalone page and a Python script, not part of the built site |
 | `scripts/` | The key scan, git hooks and the case sync script |
@@ -162,9 +162,11 @@ their hooks or skills exist here.
 
 ## Not set up yet (as of 2026-12-01)
 
-The stack is scaffolded with a placeholder page, and the format core passes
-the shared edit and round-trip cases. Still to do, in order: the tool, then
-the GitHub Pages deploy. The README lists the modes and
+The stack is scaffolded with a placeholder page. The format core passes the
+shared edit and round-trip cases, and a schema can be checked. Still to do, in
+order: the page (fetching a schema, the two players, keys, strips, saving),
+then the GitHub Pages deploy. Nothing renders a schema's Markdown yet; it must
+be sanitised where that is added. The README lists the modes and
 browsers not yet measured. Remove this section once these exist.
 
 Branch protection on `main` is pending the owner's decision (it is on for
