@@ -1,0 +1,18 @@
+# Personal context, never committed
+CLAUDE.local.md
+
+# Videos, frames and screen captures are never committed
+*.mp4
+*.mkv
+*.webm
+*.mov
+measure/local/
+
+# Build and tooling
+node_modules/
+dist/
+.DS_Store
+.env
+
+# Python
+__pycache__/

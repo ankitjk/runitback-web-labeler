@@ -1,0 +1,142 @@
+# web-labeler
+
+A general-purpose video labelling tool that runs in the browser, hosted on
+GitHub Pages from a public repo. A person watches a video and marks time
+segments with classes; the tool writes one JSON label file per video.
+
+Its first users label training data for RunItBack, but **the code knows
+nothing about Smash or RunItBack**. A schema file, loaded by URL, supplies the
+classes, their keys, colours, definitions, example images and per-group fields.
+
+## Fixed decisions
+
+- **Two modes, same keys and same file format.**
+  - YouTube: an embedded player. Times are approximate.
+  - Local file: the user opens a video they downloaded. The goal is
+    frame-exact times.
+  - YouTube mode was measured once (one video, Chrome; figures and conditions
+    in the README). Local-file mode has not been measured in a normal
+    browser. Do not write "frame-exact", or a size for "approximate", in a
+    doc or on the page beyond what `measure/` has produced.
+- **Videos are never hosted by us.**
+- **Each game records its mode and the handles of the people who edited it.**
+  Never an email or a real name: the files are public.
+- **Unknown fields survive load and save** at file, game and segment level.
+- **Gold labels are never made in YouTube mode.** A file with `role: "gold"`
+  cannot be edited in YouTube mode, and a file cannot be marked gold while any
+  of its games has `mode: "youtube"`.
+- **The schema is loaded by URL** (decided 2026-11-30), not bundled. RunItBack's
+  schema and example stills stay in RunItBack's repo.
+- **Stack** (decided 2026-11-30): Vite, TypeScript, Preact, tests with Vitest,
+  deployed to GitHub Pages by a GitHub Action.
+
+## The label format belongs to RunItBack
+
+RunItBack is public (`github.com/ankitjk/RunItBack`). On the owner's machine
+it is at `~/Projects/RunItBack`.
+
+| What | Path in RunItBack |
+|---|---|
+| Format and edit rules | `label_format/README.md` |
+| Shared test cases | `label_format/cases/` |
+| RunItBack's schema and example stills | `label_format/schemas/` |
+| The agreed plan | `docs/DEVELOPMENT.md`, "Community labelling: a web labeller" |
+| Reference experience (keys, editing) | `tools/scene_labeler.py` |
+
+- **Never edit the RunItBack repo from here.**
+- This repo keeps a **copy** of the cases for its tests, with the RunItBack
+  commit it came from recorded beside it. Never change the copy by hand.
+- Every case must pass. If a case looks wrong, or the format needs a change,
+  message the RunItBack session (find it with ListAgents). Do not work around
+  it here.
+
+## Rules
+
+- **Nothing Smash-specific in the code.** No class id, group-field id or stage
+  name from RunItBack's schema appears in the source or the UI text. The
+  format's own field names (`games`, `game_number`, `labels`, `class`, `role`)
+  are allowed. What a group is called on screen comes from the schema's
+  `group_name`. Three places may name RunItBack things: the copied cases,
+  `measure/`, and docs. Tests of the page use a made-up schema kept in this
+  repo.
+- **The tool's own keys are reserved.** The command keys (play, mark, cut,
+  save and so on) belong to the tool. A schema that assigns one of them to a
+  class or group field is refused with an error naming the key.
+- **A schema is outside input.** Its Markdown and image paths are shown on the
+  page, so they are sanitised: no script, no HTML passed through, images only
+  from beside the schema file.
+- **Format logic has no browser code in it.** Loading, saving, the five edits
+  and file comparison are plain modules that run in Node, so the cases test
+  the same code the page uses.
+- **Never re-round a number on load.** Only times this tool's own edits create
+  are rounded, to 4 decimals.
+- **Rules are enforced in code, with a test**, not only written here. Examples:
+  refusing gold in YouTube mode, keeping unknown fields, writing `mode` and
+  `labelled_by`.
+- **The page talks to two outside places only:** YouTube (the embedded player)
+  and the host of the schema URL the user chose (the schema and its example
+  images). No analytics, no tracking, no fonts or scripts from other hosts.
+  Label files stay in the user's browser until the user saves them.
+- **Measure before claiming.** Every figure in a doc carries its conditions
+  (date, browser, mode, video, method) and says what was not measured. When
+  the tool or method changes, mark old figures as measured under the old one.
+  Hand-check a count before writing it down.
+- **Refuse rather than guess.** When a loaded file breaks the format (or its
+  `role`, `format` or schema disagrees with what the user is doing), stop with
+  an error that names the file and the rule. Do not pick a side or repair it
+  silently.
+- **Don't claim what doesn't exist yet**: users, community labellers,
+  reviewers, browser support that was not tested.
+- **Never commit** videos, extracted frames, screen captures or credentials.
+  Personal context about the owner goes in the gitignored `CLAUDE.local.md`,
+  never in a committed file. The README is written for an outside reader.
+
+## Asking the owner to confirm something visual
+
+Say exactly what each mark on the page means and what precision matters. Check
+the page shows the right frame and colours before sending it.
+
+## Workflow for every change
+
+1. **Commit, push and create the GitHub repo only when the owner asks.**
+2. **A significant change goes through a pull request** into `main`. The owner
+   merges; never merge one yourself. Significant means anything that changes
+   what the tool does or a number or claim in the docs. A typo may go straight
+   to `main` while `main` is unprotected; once branch protection is on,
+   everything goes through a pull request.
+3. **Never rewrite history to hide a mistake.** Fix it in a new commit.
+4. **Tests run on every pull request** and need nothing outside this repo: no
+   video, no network, no RunItBack checkout. A test that reads a file from
+   the owner's machine passes locally and fails on GitHub. Do not write a
+   test count into the README: it goes stale and causes merge conflicts.
+5. **After the owner says a pull request is merged:** pull `main`, check that
+   git sees the branch as merged, then delete it locally and on GitHub. Never
+   delete an unmerged branch without asking.
+6. **Pushing publishes.** The repo is public, so any image taken from a
+   video needs the owner's approval before a push, and binary files go in
+   their own pull request, apart from code.
+7. **A copied or generated file has a check that the tests run.** The sync
+   script for the copied cases records the source commit and a checksum of
+   each file, and a test fails when the copy no longer matches.
+8. **Run a command before writing it into a doc, skill or agent.**
+9. Run the `rules-reviewer` agent before a commit.
+
+There is no changelog and no issue list yet (owner's decision, 2026-11-30).
+RunItBack and runitback-labeler have more process than this; do not assume
+their hooks or skills exist here.
+
+## Not set up yet (as of 2026-11-30)
+
+The repo holds this file, `README.md`, `.claude/`, `.gitignore` and
+`measure/`. Still to do, in order: measure the modes and browsers the README
+lists as not measured, scaffold the stack, copy the cases with a sync script,
+write the case runner, then the tool. The tests workflow, a secret-scan hook
+and the skills that wrap commands come with the scaffold. Remove this section
+once they exist.
+
+Branch protection on `main` is pending the owner's decision (it is on for
+RunItBack and runitback-labeler). It can only be switched on after the first
+commits and the tests workflow are on `main` and the workflow has run once.
+Settings to match: pull request required with 0 approving reviews, the tests
+job as a required status check, rules applied to administrators, force pushes
+and branch deletion blocked, "require branch up to date" off.

@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Timing measurement</title>
+<style>
+  html, body { margin: 0; background: #000; color: #ddd; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+  #strip { position: fixed; left: 16px; top: 16px; }
+  #box { position: fixed; left: 16px; top: 60px; background: #111; }
+  #box video, #box iframe { width: 100%; height: 100%; display: block; }
+  #panel { position: fixed; left: 16px; right: 16px; bottom: 12px; }
+  #panel button, #panel input { font: inherit; margin-right: 8px; }
+  #status { margin-top: 6px; white-space: pre-wrap; color: #9c9; }
+  #mark { position: fixed; width: 16px; height: 16px; background: #fff; }
+  #cap { position: fixed; right: 0; bottom: 0; width: 4px; height: 4px; opacity: 0.01; }
+</style>
+</head>
+<body>
+<!--
+  Measures how far a player's reported time is from the frame it shows.
+
+  The strip of squares at the top encodes a counter that goes up once per
+  display frame. The page captures its own tab, so every captured image holds
+  both the video frame and the counter. A log maps each counter value to the
+  time the player reported then. analyze.py matches the captured video frame
+  against the local file to find which frame was really showing.
+
+  URL parameters:
+    arm=youtube&v=<video id>   embedded YouTube player
+    arm=local                  a video file chosen on the page (the control)
+    w=960                      player width in CSS pixels (height is 9/16 of it)
+    fps=60                     frame rate of the local copy
+    quick=1                    a short run, for checking the page works
+-->
+<canvas id="strip" width="544" height="24"></canvas>
+<div id="box"><div id="player"></div></div>
+<div id="mark"></div>
+<video id="cap" muted playsinline></video>
+<div id="panel">
+  <span id="controls"></span>
+  <div id="status">Loading.</div>
+</div>
+<script>
+'use strict';
+const q = new URLSearchParams(location.search);
+const ARM = q.get('arm') || 'youtube';
+const VIDEO_ID = q.get('v') || '';
+// The player must fit inside the window, or the capture would cut it off.
+const W = Math.floor(Math.min(Number(q.get('w') || 960), window.innerWidth - 64, (window.innerHeight - 150) * 16 / 9));
+const H = Math.round(W * 9 / 16);
+const FPS = Number(q.get('fps') || 60);
+const QUICK = q.get('quick') === '1';
+const AUTO = q.get('auto') === '1';
+
+const $ = (id) => document.getElementById(id);
+const box = $('box'); box.style.width = W + 'px'; box.style.height = H + 'px';
+// A white square to the right of the player, level with its bottom edge.
+// Finding it in the capture gives the vertical scale.
+const MARK_X = 16 + W + 8, MARK_CENTRE_Y = 60 + H - 8;
+$('mark').style.left = MARK_X + 'px';
+$('mark').style.top = (60 + H - 16) + 'px';
+const status = (s) => { $('status').textContent = s; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Seeded random numbers, so two runs sample the same times.
+let seed = 20261130;
+function rand() {
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+// ---- The counter strip -----------------------------------------------------
+// 34 cells of 16px: 4 fixed (white black white black), 20 counter bits (high
+// bit first), 8 check bits, 2 fixed (black white).
+const CELL = 16, CELLS = 34, SEQ_BITS = 20;
+const check = (n) => ((n * 167 + 91) ^ (n >>> 8)) & 255;
+function cellsFor(n) {
+  const c = [1, 0, 1, 0];
+  for (let i = SEQ_BITS - 1; i >= 0; i--) c.push((n >>> i) & 1);
+  const k = check(n);
+  for (let i = 7; i >= 0; i--) c.push((k >>> i) & 1);
+  c.push(0, 1);
+  return c;
+}
+function decodeCells(c) {
+  if (c.length !== CELLS || c[0] !== 1 || c[1] !== 0 || c[2] !== 1 || c[3] !== 0 || c[32] !== 0 || c[33] !== 1) return null;
+  let n = 0, k = 0;
+  for (let i = 0; i < SEQ_BITS; i++) n = n * 2 + c[4 + i];
+  for (let i = 0; i < 8; i++) k = k * 2 + c[24 + i];
+  return k === check(n) ? n : null;
+}
+const stripCtx = $('strip').getContext('2d');
+function drawStrip(n) {
+  const c = cellsFor(n);
+  for (let i = 0; i < CELLS; i++) {
+    stripCtx.fillStyle = c[i] ? '#fff' : '#000';
+    stripCtx.fillRect(i * CELL, 0, CELL, 24);
+  }
+}
+
+// ---- The player under test ---------------------------------------------------
+// P.reading() is the time the labelling tool would record at this instant.
+let P = null;
+let lastMediaTime = null;  // local arm only: the frame the browser says it presented
+
+function makeYouTube() {
+  return new Promise((resolve, reject) => {
+    window.onYouTubeIframeAPIReady = () => {
+      const yt = new YT.Player('player', {
+        width: W, height: H, videoId: VIDEO_ID,
+        playerVars: { controls: 0, rel: 0, playsinline: 1, disablekb: 1, iv_load_policy: 3, fs: 0 },
+        events: {
+          onReady: () => {
+            yt.mute();
+            resolve({
+              kind: 'youtube',
+              reading: () => yt.getCurrentTime(),
+              seek: (t) => yt.seekTo(t, true),
+              play: () => yt.playVideo(),
+              pause: () => yt.pauseVideo(),
+              setRate: (r) => yt.setPlaybackRate(r),
+              rate: () => yt.getPlaybackRate(),
+              state: () => yt.getPlayerState(),   // 1 playing, 2 paused, 3 buffering
+              duration: () => yt.getDuration(),
+              quality: () => yt.getPlaybackQuality(),
+            });
+          },
+          onError: (e) => reject(new Error('YouTube player error ' + e.data +
+            (e.data === 101 || e.data === 150 ? ' (the owner does not allow embedding)' : ''))),
+        },
+      });
+    };
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => reject(new Error('Could not load the YouTube player script'));
+    document.head.appendChild(s);
+  });
+}
+
+function makeLocal(src) {
+  return new Promise((resolve, reject) => {
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = src;
+    $('player').replaceWith(v);
+    v.onerror = () => reject(new Error('The browser could not open this video file'));
+    const onFrame = (now, meta) => { lastMediaTime = meta.mediaTime; v.requestVideoFrameCallback(onFrame); };
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(onFrame);
+    v.onloadedmetadata = () => resolve({
+      kind: 'local',
+      reading: () => v.currentTime,
+      seek: (t) => { v.currentTime = t; },
+      play: () => v.play(),
+      pause: () => v.pause(),
+      setRate: (r) => { v.playbackRate = r; },
+      rate: () => v.playbackRate,
+      state: () => (v.seeking || v.readyState < 2 ? 3 : v.paused ? 2 : 1),
+      duration: () => v.duration,
+      quality: () => v.videoWidth + 'x' + v.videoHeight,
+    });
+  });
+}
+
+// ---- The log: one row per display frame --------------------------------------
+// [counter, page clock (ms), reported time, player state, playback rate, presented frame time or null]
+const log = [];
+let seq = 0;
+function tick() {
+  seq = (seq + 1) % (1 << SEQ_BITS);
+  if (P) log.push([seq, +performance.now().toFixed(2), P.reading(), P.state(), P.rate(), lastMediaTime]);
+  drawStrip(seq);
+  requestAnimationFrame(tick);
+}
+
+// ---- Capturing this tab ------------------------------------------------------
+const cap = $('cap');
+const work = document.createElement('canvas');
+const workCtx = work.getContext('2d', { willReadFrequently: true });
+const thumb = document.createElement('canvas'); thumb.width = 320; thumb.height = 180;
+const thumbCtx = thumb.getContext('2d');
+let captureInfo = null;
+
+async function startCapture() {
+  const stream = await navigator.mediaDevices.getDisplayMedia({
+    video: { frameRate: 60 }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include',
+  });
+  const track = stream.getVideoTracks()[0];
+  const settings = track.getSettings();
+  if (settings.displaySurface && settings.displaySurface !== 'browser') {
+    track.stop();
+    throw new Error('Share this tab, not a window or the whole screen. Reload and choose the tab.');
+  }
+  cap.srcObject = stream;
+  await cap.play();
+  captureInfo = { settings, label: track.label };
+}
+
+// One captured image: the counter read from it, and the player area as a small JPEG.
+function nextCapturedFrame() {
+  return new Promise((resolve) => {
+    const take = () => {
+      const fw = cap.videoWidth, fh = cap.videoHeight;
+      work.width = fw; work.height = fh;
+      workCtx.drawImage(cap, 0, 0);
+      // Horizontal scale from the window width; vertical scale from the white
+      // square beside the player, because a capture can be cropped at the bottom.
+      // Nothing else is drawn in that column between the strip and the square.
+      const sx = fw / window.innerWidth;
+      let sy = fh / window.innerHeight, markFound = false;
+      const col = workCtx.getImageData(Math.round((MARK_X + 8) * sx), 0, 1, fh).data;
+      let top = -1, bottom = -1;
+      for (let y = Math.round(48 * sx); y < fh; y++) {
+        const white = col[y * 4] + col[y * 4 + 1] + col[y * 4 + 2] > 600;
+        if (white && top < 0) top = y;
+        if (white) bottom = y;
+        if (!white && top >= 0) break;
+      }
+      if (top >= 0) { sy = ((top + bottom + 1) / 2) / MARK_CENTRE_Y; markFound = true; }
+      const cells = [];
+      for (let i = 0; i < CELLS; i++) {
+        const x = Math.round((16 + i * CELL + CELL / 2) * sx), y = Math.round((16 + 12) * sy);
+        const d = workCtx.getImageData(x, y, 1, 1).data;
+        cells.push(d[0] + d[1] + d[2] > 384 ? 1 : 0);
+      }
+      const r = box.getBoundingClientRect();
+      thumbCtx.drawImage(work, r.left * sx, r.top * sy, r.width * sx, r.height * sy, 0, 0, 320, 180);
+      resolve({ seq: decodeCells(cells), thumb: thumb.toDataURL('image/jpeg', 0.92), frameSize: [fw, fh], scale: [sx, sy], markFound });
+    };
+    if (cap.requestVideoFrameCallback) cap.requestVideoFrameCallback(take);
+    else requestAnimationFrame(take);
+  });
+}
+
+// ---- The run -----------------------------------------------------------------
+const samples = [];
+async function sample(extra) {
+  await nextCapturedFrame();               // skip one, so the next is fresh
+  const f = await nextCapturedFrame();
+  samples.push({ ...extra, seq: f.seq, thumb: f.thumb });
+  return f;
+}
+async function settle(ms) {
+  await sleep(ms);
+  for (let i = 0; i < 50 && P.state() === 3; i++) await sleep(100);
+  await sleep(150);
+}
+
+async function run() {
+  const D = P.duration();
+  const r0 = box.getBoundingClientRect();
+  if (W < 320 || r0.right > window.innerWidth || r0.bottom > window.innerHeight) {
+    throw new Error('The window is too small for the player. Make the window larger and reload.');
+  }
+  const meta = {
+    arm: P.kind, videoId: VIDEO_ID || null, date: new Date().toISOString(), userAgent: navigator.userAgent,
+    devicePixelRatio: window.devicePixelRatio, viewport: [window.innerWidth, window.innerHeight],
+    playerSize: [W, H], fps: FPS, duration: D, capture: captureInfo, quick: QUICK, qualities: [],
+  };
+  const randomTime = () => 5 + rand() * (D - 10);
+  const noteQuality = (phase) => meta.qualities.push([phase, P.quality()]);
+
+  // The player must have played once before seeks show frames.
+  status('Starting playback.');
+  P.seek(randomTime()); P.play();
+  for (let i = 0; i < 100 && P.state() !== 1; i++) await sleep(100);
+  await sleep(2500);
+  P.pause(); await settle(500);
+  const first = await sample({ phase: 'check' });
+  if (first.seq === null) throw new Error('The counter strip could not be read from the capture. Keep this tab in front, at 100% zoom, and share this tab.');
+  meta.captureFrameSize = first.frameSize;
+  meta.captureScale = first.scale;
+  meta.markFound = first.markFound;
+
+  // A. Paused after a seek: times from local/times.json if present, then random ones.
+  let given = [];
+  try { given = await (await fetch('local/times.json')).json(); } catch (e) { /* optional file */ }
+  const nPaused = QUICK ? 6 : 100;
+  const times = given.slice(0, nPaused / 2).map((t) => ({ t, from: 'given' }));
+  while (times.length < nPaused) times.push({ t: randomTime(), from: 'random' });
+  noteQuality('paused');
+  for (let i = 0; i < times.length; i++) {
+    status(`Part 1 of 3: paused after a seek, ${i + 1} of ${times.length}`);
+    P.seek(times[i].t); P.pause();
+    await settle(1100);
+    await sample({ phase: 'paused', target: times[i].t, from: times[i].from });
+  }
+
+  // B. Stepping: from a base in the middle of a frame, 10 steps of each size.
+  const steps = [['1/60', 1 / 60], ['1/30', 1 / 30], ['0.1', 0.1]];
+  const nBases = QUICK ? 1 : 5;
+  noteQuality('step');
+  for (let b = 0; b < nBases; b++) {
+    const base = (Math.floor(randomTime() * FPS) + 0.5) / FPS;
+    for (const [name, step] of steps) {
+      for (let k = 0; k <= 10; k++) {
+        status(`Part 2 of 3: stepping by ${name}s, place ${b + 1} of ${nBases}, step ${k} of 10`);
+        const target = base + k * step;
+        P.seek(target); P.pause();
+        await settle(450);
+        await sample({ phase: 'step', step: name, base, k, target });
+      }
+    }
+  }
+
+  // C. Playing, at three speeds.
+  for (const rate of [1, 0.5, 0.25]) {
+    P.seek(randomTime()); P.setRate(rate); P.play();
+    for (let i = 0; i < 100 && P.state() !== 1; i++) await sleep(100);
+    await sleep(2500);
+    noteQuality('play ' + rate);
+    const n = QUICK ? 5 : 60;
+    for (let i = 0; i < n; i++) {
+      status(`Part 3 of 3: playing at ${rate}x, ${i + 1} of ${n}`);
+      await sleep(150 + rand() * 200);
+      await sample({ phase: 'play', rate });
+    }
+    P.pause();
+    await settle(300);
+  }
+  P.setRate(1);
+
+  const out = { meta, columns: ['counter', 'clock_ms', 'reported_sec', 'state', 'rate', 'presented_sec'], log, samples };
+  window.__result = out;
+  const name = `capture-${P.kind}-${meta.date.replace(/[:.]/g, '-')}.json`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+  a.download = name; a.click();
+  const unread = samples.filter((s) => s.seq === null).length;
+  status(`Done. ${samples.length} samples, ${unread} with an unreadable counter. Saved as ${name} in your Downloads folder.`);
+}
+
+// ---- Start -------------------------------------------------------------------
+async function begin(src) {
+  try {
+    status('Loading the player.');
+    P = ARM === 'local' ? await makeLocal(src) : await makeYouTube();
+    requestAnimationFrame(tick);
+    $('controls').innerHTML = '<button id="go">Share this tab and start</button>';
+    $('go').onclick = async () => {
+      $('go').disabled = true;
+      try {
+        await startCapture();
+        $('controls').textContent = 'Running. Leave this tab in front and do not move the mouse over the video.';
+        await run();
+      } catch (e) { status('Stopped: ' + e.message); }
+    };
+    status('Ready. The browser will ask what to share: choose this tab.');
+    if (AUTO) $('go').click();
+  } catch (e) { status('Stopped: ' + e.message); }
+}
+
+if (ARM === 'local') {
+  if (q.get('src')) begin(q.get('src'));
+  else {
+    $('controls').innerHTML = 'Choose the local video file: <input type="file" id="file" accept="video/*">';
+    $('file').onchange = (e) => begin(URL.createObjectURL(e.target.files[0]));
+    status('Control run: the same measurement on a local file, where the browser reports which frame it showed.');
+  }
+} else if (!VIDEO_ID) {
+  status('Add ?arm=youtube&v=<video id> or ?arm=local to the address.');
+} else {
+  begin();
+}
+</script>
+</body>
+</html>
