@@ -21,6 +21,9 @@ classes, their keys, colours, definitions, example images and per-group fields.
 - **Videos are never hosted by us.**
 - **Each game records its mode and the handles of the people who edited it.**
   Never an email or a real name: the files are public.
+  The exact fields (`mode`, `labelled_by`, `youtube_quality`, and `video_path`
+  in a file this tool creates) are in the format's README, under "Written by
+  the web labeller".
 - **Unknown fields survive load and save** at file, game and segment level.
 - **Gold labels are never made in YouTube mode.** A file with `role: "gold"`
   cannot be edited in YouTube mode, and a file cannot be marked gold while any
