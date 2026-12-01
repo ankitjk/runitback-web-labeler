@@ -4,10 +4,13 @@ A video labelling tool that runs in the browser. You watch a video and mark
 time segments with classes; the tool writes one JSON label file per video. The
 classes come from a schema file, so the tool is not tied to any one project.
 
-**Status: not built yet.** This repo so far holds the project's rules
-(`CLAUDE.md`), a timing measurement (`measure/`), the label-file logic
-(loading, saving and the five edits, tested against the shared cases) and a
-placeholder page. There is no labelling tool to use.
+**Status: in progress.** You can open a video and label it, but **nothing can
+be saved yet**, so it is not usable for real work. Built so far: the labelling
+screen (a custom player over YouTube's embedded player or over a video file
+from your disk, the keys, the segment strips and list), the label-file logic
+tested against the shared cases, and a timing measurement (`measure/`). Not
+built: saving and re-opening a label file, the checks specific to YouTube
+mode, and the public site.
 
 ## Plan
 
@@ -60,8 +63,18 @@ Needs Node 24 or newer (the tests run on Node 24).
 
 ```
 npm install
-npm run dev      # serve the page locally
+npm run dev      # serve the page locally; it prints the address
 npm run check    # type check
 npm test         # tests, including the shared label-format cases
 npm run build    # build the site into dist/
 ```
+
+To try the page, start `npm run dev` and open the address it prints with a
+schema, for example the made-up one used by the tests:
+
+```
+http://localhost:5173/?schema=/test/fixtures/schema.json
+```
+
+A real project gives its own schema address. RunItBack's is
+`https://raw.githubusercontent.com/ankitjk/RunItBack/main/label_format/schemas/runitback.json`.
