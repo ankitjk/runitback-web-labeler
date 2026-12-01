@@ -96,6 +96,29 @@ it is at `~/Projects/RunItBack`.
 Say exactly what each mark on the page means and what precision matters. Check
 the page shows the right frame and colours before sending it.
 
+## Running things
+
+Node 24 or newer (the tests workflow runs on Node 24). Install once with `npm install`.
+
+| Command | Does |
+|---|---|
+| `npm run dev` | Serves the page locally and reloads it when a file is saved |
+| `npm run check` | Type check. Runs twice: the whole project, then `src/core` alone without the browser's types, so browser code in the format logic fails |
+| `npm test` | The tests (Vitest), files named `src/**/*.test.ts` |
+| `npm run build` | Builds the site into `dist/` |
+| `python3 scripts/check_secrets.py` | Scans every tracked file for keys and files that are never committed |
+
+Once per clone, turn on the commit hook that runs the scan on staged files:
+`git config core.hooksPath scripts/hooks`. Use `git commit --no-verify` only
+for a confirmed false alarm.
+
+| Path | Holds |
+|---|---|
+| `src/core/` | Format logic: no browser code |
+| `src/ui/` | The page (Preact) |
+| `measure/` | The timing measurement: a standalone page and a Python script, not part of the built site |
+| `scripts/` | The key scan and git hooks |
+
 ## Workflow for every change
 
 1. **Commit, push and create the GitHub repo only when the owner asks.**
@@ -125,14 +148,12 @@ There is no changelog and no issue list yet (owner's decision, 2026-11-30).
 RunItBack and runitback-labeler have more process than this; do not assume
 their hooks or skills exist here.
 
-## Not set up yet (as of 2026-11-30)
+## Not set up yet (as of 2026-12-01)
 
-The repo holds this file, `README.md`, `.claude/`, `.gitignore` and
-`measure/`. Still to do, in order: measure the modes and browsers the README
-lists as not measured, scaffold the stack, copy the cases with a sync script,
-write the case runner, then the tool. The tests workflow, a secret-scan hook
-and the skills that wrap commands come with the scaffold. Remove this section
-once they exist.
+The stack is scaffolded with a placeholder page. Still to do, in order: copy
+the cases with a sync script, write the format core and the case runner, then
+the tool, then the GitHub Pages deploy. The README lists the modes and
+browsers not yet measured. Remove this section once these exist.
 
 Branch protection on `main` is pending the owner's decision (it is on for
 RunItBack and runitback-labeler). It can only be switched on after the first

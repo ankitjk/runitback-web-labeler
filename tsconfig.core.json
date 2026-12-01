@@ -1,0 +1,17 @@
+{
+  // The format logic in src/core is checked a second time WITHOUT the browser's
+  // types, so code there that touches window, document or a video player
+  // fails `npm run check`. See "Format logic has no browser code" in CLAUDE.md.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["src/core"]
+}

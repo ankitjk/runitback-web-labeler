@@ -5,8 +5,8 @@ time segments with classes; the tool writes one JSON label file per video. The
 classes come from a schema file, so the tool is not tied to any one project.
 
 **Status: not built yet.** This repo so far holds the project's rules
-(`CLAUDE.md`) and a timing measurement (`measure/`). There is no labelling
-tool to use.
+(`CLAUDE.md`), a timing measurement (`measure/`) and the project skeleton
+with a placeholder page. There is no labelling tool to use.
 
 ## Plan
 
@@ -44,11 +44,23 @@ time of the frame shown; one frame is 16.7 ms.
 Not measured: other browsers, other videos, lower-quality streams, and a
 local file in a normal (non-headless) browser.
 
-To run it yourself you need Python, [uv](https://docs.astral.sh/uv/) and a
+To run the measurement yourself you need Python, [uv](https://docs.astral.sh/uv/) and a
 local copy of the video:
 
 ```
 python3 -m http.server 8770 --directory measure
 # open http://localhost:8770/?arm=youtube&v=<video id> in Chrome, share the tab, wait for "Done"
 uv run measure/analyze.py report <capture.json> <video.mp4>
+```
+
+## Development
+
+Needs Node 24 or newer (the tests run on Node 24).
+
+```
+npm install
+npm run dev      # serve the page locally
+npm run check    # type check
+npm test         # tests
+npm run build    # build the site into dist/
 ```
