@@ -1,0 +1,39 @@
+{
+  "schema_format": 1,
+  "project": "Kitchen",
+  "description": "A made-up schema for this repo's tests: what a cook is doing in a cooking video.",
+  "group_name": "recipe",
+  "classes": [
+    {
+      "id": "idle",
+      "key": "0",
+      "color": "#9E9E9E",
+      "definition": "Nothing is being prepared. **Talking to the camera is idle.**",
+      "examples": []
+    },
+    {
+      "id": "chopping",
+      "key": "1",
+      "color": "#4CAF50",
+      "definition": "A knife is cutting food.",
+      "examples": [{ "image": "kitchen/chopping_1.jpg", "caption": "Dicing an onion", "credit": "made up" }]
+    },
+    { "id": "stirring", "key": "2", "color": "#2196F3", "definition": "A spoon or whisk is moving in a pan or bowl." },
+    { "id": "plating", "key": "P", "color": "#FF9800", "definition": "Food is being put on the plate." }
+  ],
+  "group_fields": [
+    {
+      "id": "course",
+      "name": "Course",
+      "key": "T",
+      "default": "unknown",
+      "values": [
+        { "id": "unknown", "name": "Unknown" },
+        { "id": "starter", "name": "Starter" },
+        { "id": "main", "name": "Main" },
+        { "id": "dessert", "name": "Dessert" }
+      ]
+    }
+  ],
+  "guide": "## Terms\n\n- **Pan**: anything on the hob."
+}

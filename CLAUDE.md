@@ -125,8 +125,8 @@ for a confirmed false alarm.
 
 | Path | Holds |
 |---|---|
-| `src/core/` | Format logic: no browser code. `file.ts` loads and saves, `segments.ts` holds the five edits, `time.ts` the stored times |
-| `test/` | The case runner and the copied cases |
+| `src/core/` | Format logic: no browser code. `file.ts` loads and saves a label file, `segments.ts` holds the five edits, `time.ts` the stored times, `schema.ts` checks a schema, `keys.ts` lists the tool's own keys |
+| `test/` | The case runner, the copied cases, and a made-up schema for tests (`fixtures/schema.json`) |
 | `src/ui/` | The page (Preact) |
 | `measure/` | The timing measurement: a standalone page and a Python script, not part of the built site |
 | `scripts/` | The key scan, git hooks and the case sync script |
@@ -136,9 +136,11 @@ for a confirmed false alarm.
 1. **Commit, push and create the GitHub repo only when the owner asks.**
 2. **A significant change goes through a pull request** into `main`. The owner
    merges; never merge one yourself. Significant means anything that changes
-   what the tool does or a number or claim in the docs. A typo may go straight
-   to `main` while `main` is unprotected; once branch protection is on,
-   everything goes through a pull request.
+   what the tool does or a number or claim in the docs. `main` is protected
+   on GitHub (since 2026-12-01), so nothing can be pushed straight to it:
+   every change, a typo included, goes through a pull request whose `tests`
+   check has passed. No approving review is required, since a sole owner
+   cannot approve their own pull request.
 3. **Never rewrite history to hide a mistake.** Fix it in a new commit.
 4. **Tests run on every pull request** and need nothing outside this repo: no
    video, no network, no RunItBack checkout. A test that reads a file from
@@ -162,14 +164,9 @@ their hooks or skills exist here.
 
 ## Not set up yet (as of 2026-12-01)
 
-The stack is scaffolded with a placeholder page, and the format core passes
-the shared edit and round-trip cases. Still to do, in order: the tool, then
-the GitHub Pages deploy. The README lists the modes and
+The stack is scaffolded with a placeholder page. The format core passes the
+shared edit and round-trip cases, and a schema can be checked. Still to do, in
+order: the page (fetching a schema, the two players, keys, strips, saving),
+then the GitHub Pages deploy. Nothing renders a schema's Markdown yet; it must
+be sanitised where that is added. The README lists the modes and
 browsers not yet measured. Remove this section once these exist.
-
-Branch protection on `main` is pending the owner's decision (it is on for
-RunItBack and runitback-labeler). It can only be switched on after the first
-commits and the tests workflow are on `main` and the workflow has run once.
-Settings to match: pull request required with 0 approving reviews, the tests
-job as a required status check, rules applied to administrators, force pushes
-and branch deletion blocked, "require branch up to date" off.
