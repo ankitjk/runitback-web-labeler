@@ -2,16 +2,19 @@
 // two segment strips, the classes with their definitions, and the segment list.
 // Every key press becomes one function of core/session.ts.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { fileName, fileText, keep, keptAt } from '../core/autosave';
+import type { LabelFile } from '../core/file';
 import { commandFor } from '../core/keys';
 import { exampleUrl, type GroupField } from '../core/schema';
 import { describe } from '../core/segments';
 import * as session from '../core/session';
-import type { Session } from '../core/session';
+import type { Recorder, Session } from '../core/session';
 import { frameAt, frameTime, roundTime } from '../core/time';
 import { watchUrl } from '../core/youtube';
 import { Markdown } from './Markdown';
 import { createLocalPlayer, createYouTubePlayer, type Player } from './players';
 import type { Start } from './Setup';
+import { browserStore } from './storage';
 import { drawStrip, timeAt, UNKNOWN_CLASS, type StripState } from './strip';
 
 const CLOSEUP_SECS = 10;
@@ -20,19 +23,23 @@ const FRAME_RATES = [24000 / 1001, 24, 25, 30000 / 1001, 30, 50, 60000 / 1001, 6
 const COMMANDS: [string, string][] = [
   ['Space', 'Play / pause'], ['← →', 'Previous / next frame (1 second while playing)'], ['S', 'Mark; a class key labels from the mark to here'],
   ['E', 'Close the open label here'], ['C', 'Change the class of the segment'], ['K', 'Cut the segment here'],
-  ['[ ]', 'Move the start / end here'], ['Delete', 'Delete the segment'], ['Esc', 'Cancel; clear the selection'], ['Ctrl+Z', 'Undo'],
+  ['[ ]', 'Move the start / end here'], ['Delete', 'Delete the segment'], ['Esc', 'Cancel; clear the selection'], ['Ctrl+Z', 'Undo'], ['Ctrl+S', 'Save the labels to a file'],
 ];
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(2).padStart(5, '0')}`;
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function Labeler({ start, onExit }: { start: Start; onExit: (notice: string) => void }) {
-  const { schema, schemaUrl, source } = start;
+  const { schema, schemaUrl, source, handle } = start;
   const box = useRef<HTMLDivElement>(null);
   const [player, setPlayer] = useState<Player | null>(null);
-  const [fps, setFps] = useState(60);
-  const [fpsKnown, setFpsKnown] = useState(false);
   const [state, setState] = useState<Session | null>(null);
+  // The labels as they are in a file on the person's disk, or null when they are in no file.
+  const [inFile, setInFile] = useState<LabelFile | null>(null);
+  const [keepError, setKeepError] = useState('');
+  const [saved, setSaved] = useState(false); // a download was started in this session
+  // Times are stored as frame starts at this rate. The session holds it, so it is recorded with the labels.
+  const fps = state?.by.fps ?? 60;
   const [rate, setRate] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [panel, setPanel] = useState<string | null>(null); // a class id, or 'guide'
@@ -46,7 +53,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const colorOf = (cls: string) => colors.get(cls) ?? UNKNOWN_CLASS;
   const group = schema.groupName;
 
-  // Create the player, then a new label file for the video.
+  // Create the player, then open the labels (or a new label file) for the video.
   useEffect(() => {
     let made: Player | null = null;
     let cancelled = false;
@@ -57,12 +64,19 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         if (source.kind === 'youtube') made = await createYouTubePlayer(box.current, source.id);
         else ({ player: made, fps: rateFound } = await createLocalPlayer(box.current, source.file));
         if (cancelled) return made.destroy();
-        if (rateFound) {
-          setFps(rateFound);
-          setFpsKnown(true);
-        }
+        const by: Recorder = { handle, mode: source.kind, duration: roundTime(made.duration), fps: rateFound ?? 60, fpsFrom: rateFound !== null ? 'video' : 'unset', resolution: made.resolution() };
+        // A file that disagrees with this video, schema or mode is refused here, and the first screen shows why.
+        const opened = start.labels
+          ? session.openSession(start.labels.file, start.labels.name, source.id, schema, by)
+          : session.startSession(session.newFile(source.id, watchUrl(source.id), by.duration, schema.groupFields), by);
         setPlayer(made);
-        setState(session.startSession(session.newFile(source.id, watchUrl(source.id), roundTime(made.duration), schema.groupFields)));
+        setState(opened);
+        // A new file has nothing in it yet, so there is nothing to lose.
+        const safe = start.labels ? start.labels.inAFile : true;
+        setInFile(safe ? opened.file : null);
+        keptCopy.current = { file: opened.file, inAFile: safe };
+        const store = browserStore();
+        lastKeptAt.current = store ? keptAt(store, source.id) : null;
       } catch (e) {
         if (!cancelled) onExit(e instanceof Error ? e.message : String(e));
       }
@@ -72,6 +86,48 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
       made?.destroy();
     };
   }, []);
+
+  // Keep a copy in the browser after every change, so a closed tab loses nothing.
+  const keptCopy = useRef<{ file: LabelFile; inAFile: boolean } | null>(null);
+  const lastKeptAt = useRef<string | null>(null); // when the copy in the browser was last written, as this tab knows it
+  useEffect(() => {
+    if (!state || !keptCopy.current) return;
+    const inAFile = state.file === inFile;
+    if (keptCopy.current.file === state.file && keptCopy.current.inAFile === inAFile) return;
+    try {
+      const store = browserStore();
+      if (!store) throw new Error('this browser has its storage turned off');
+      // Another tab on the same video shares the copy. Do not replace what it wrote.
+      if (keptAt(store, state.file.video_id) !== lastKeptAt.current) throw new Error('another tab or window changed the copy of this video');
+      const at = new Date().toISOString();
+      keep(store, state.file, at, inAFile);
+      lastKeptAt.current = at;
+      keptCopy.current = { file: state.file, inAFile };
+      setKeepError('');
+    } catch (e) {
+      setKeepError(e instanceof Error ? e.message : String(e));
+    }
+  }, [state?.file, inFile]);
+  const dirty = state !== null && state.file !== inFile;
+  // On a local file the rate is written into the label file, so it is never left at a default nobody confirmed.
+  const mustChoose = state !== null && state.by.mode === 'local' && state.by.fpsFrom === 'unset' && !('fps' in state.file);
+
+  /** Save the labels as a file. A page cannot write to disk itself: the browser downloads the file. */
+  const save = () => {
+    const s = live.current.state;
+    if (!s) return;
+    const name = fileName(s.file);
+    const url = URL.createObjectURL(new Blob([fileText(s.file)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    setInFile(s.file);
+    setSaved(true);
+    const open = s.pending?.kind === 'open' ? ` The open ${s.pending.cls} label is not in it: close it with E and save again.` : '';
+    setState((x) => (x ? { ...x, message: `Download of ${name} started: check that it arrived. The file must keep exactly this name, so rename it if your browser changed it.${open}` } : x));
+  };
 
   /** The playhead as a stored time: the start of the frame on screen. */
   const now = () => {
@@ -92,6 +148,10 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
       const typing = target && (/^(SELECT|TEXTAREA)$/.test(target.tagName) || (target instanceof HTMLInputElement && target.type !== 'range'));
       if (!p || !s || typing) return;
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && key === 's') {
+        e.preventDefault(); // or the browser offers to save the page itself
+        return save();
+      }
       if (dialog) {
         // While the chooser is open, only Esc does anything, so no key edits behind it.
         if (key === 'Escape') setChoosing(null);
@@ -145,10 +205,12 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     };
   }, [schema]);
 
-  // Warn before leaving with labels that are not saved anywhere.
+  // Warn before leaving with labels that are in no file.
+  const dirtyNow = useRef(false);
+  dirtyNow.current = dirty;
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if ((live.current.state?.changes ?? 0) > 0) e.preventDefault();
+      if (dirtyNow.current) e.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
@@ -213,7 +275,10 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const open = state?.pending?.kind === 'open' ? state.pending : null;
 
   const leave = () => {
-    if ((state?.changes ?? 0) > 0 && !window.confirm('Saving is not built yet, so these labels will be lost. Leave anyway?')) return;
+    const question = keepError
+      ? 'These labels were not downloaded as a file, and this browser could not keep a copy. They will be lost. Close the video anyway?'
+      : 'These labels are not saved to a file yet. A copy is kept in this browser, and you can continue from it later. Close the video?';
+    if (dirty && !window.confirm(question)) return;
     onExit('');
   };
 
@@ -230,7 +295,12 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
           </button>
         ))}
         <span class="grow" />
-        <span class="unsaved">Saving is not built yet: labels are lost when this page closes.</span>
+        <span>{handle}</span>
+        {state?.file.role === 'gold' && <span class="unsaved">Gold file</span>}
+        {keepError ? <span class="error" role="alert">No copy is kept in this browser ({keepError}). Save to a file often.</span>
+          : dirty ? <span class="unsaved">Not saved to a file yet. A copy is kept in this browser.</span>
+          : <span>{saved ? 'Download started for these labels' : start.labels ? 'No changes yet' : 'Nothing to save yet'}</span>}
+        <button onClick={save} disabled={!state} title={`Ctrl+S. Downloads ${source.id}.json`}>Save file</button>
         <button onClick={leave}>Close video</button>
       </header>
 
@@ -253,12 +323,19 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
             </select>
           </label>
           <label title="Label times are stored as frame starts at this rate. It cannot be changed once labelling has begun.">Frames per second
-            <select value={String(fps)} disabled={(state?.changes ?? 0) > 0} onChange={(e) => { setFps(Number(e.currentTarget.value)); e.currentTarget.blur(); }}>
+            <select value={mustChoose ? '' : String(fps)} disabled={!state || state.changes > 0 || 'fps' in state.file} onChange={(e) => { const r = Number(e.currentTarget.value); if (r > 0) setState((x) => (x ? session.setFrameRate(x, r) : x)); e.currentTarget.blur(); }}>
+              {mustChoose && <option value="">choose…</option>}
               {[...new Set([...FRAME_RATES, fps])].sort((a, b) => a - b).map((r) => <option value={String(r)}>{Math.round(r * 1000) / 1000}</option>)}
             </select>
           </label>
-          {player && (fpsKnown
-            ? <span class="note">measured from the file</span>
+          {state && ('fps' in state.file && state.by.fpsFrom !== 'video'
+            ? <span class="note">from the label file</span>
+            : state.by.fpsFrom === 'video'
+            ? <span class="note">measured from the video file</span>
+            : mustChoose
+            ? <span class="note warn">could not be measured: choose the video's frame rate before you can label</span>
+            : state.by.fpsFrom === 'person'
+            ? <span class="note">set by you</span>
             : <span class="note warn">not reported by the player: set it to the video's frame rate before you start</span>)}
         </div>
         <div class="strip"><span>{cap(group)}</span><canvas ref={overview} onClick={onStripClick(null)} /></div>

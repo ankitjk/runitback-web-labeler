@@ -3,18 +3,19 @@ import { loadFile } from './file';
 import type { GroupField } from './schema';
 import {
   cancel, close, currentGroup, cutHere, follow, groupAt, mark, moveEdgeHere, newFile, pressClass, removeTarget,
-  secondsByClass, select, setGroupField, startChange, startNextGroup, startSession, undo, type Session,
+  secondsByClass, select, setGroupField, startChange, startNextGroup, startSession, undo, type Recorder, type Session,
 } from './session';
 
 const course: GroupField = { id: 'course', name: 'Course', key: 'T', default: 'unknown', values: [{ id: 'unknown', name: 'Unknown' }, { id: 'main', name: 'Main' }] };
-const fresh = (): Session => startSession(newFile('abcDEF12345', 'https://www.youtube.com/watch?v=abcDEF12345', 100, [course]));
+const by: Recorder = { handle: 'tester', mode: 'local', duration: 100, fps: 60, fpsFrom: 'video', resolution: [1920, 1080] };
+const fresh = (): Session => startSession(newFile('abcDEF12345', 'https://www.youtube.com/watch?v=abcDEF12345', 100, [course]), by);
 const labels = (s: Session) => currentGroup(s).labels.map((x) => [x.start_sec, x.end_sec, x.class]);
 
 describe('a new file', () => {
   it('is one group covering the video, with each group field at its default', () => {
     const s = fresh();
     expect(s.file).toEqual({
-      video_id: 'abcDEF12345', video_path: 'https://www.youtube.com/watch?v=abcDEF12345', format: 1,
+      video_id: 'abcDEF12345', video_path: 'https://www.youtube.com/watch?v=abcDEF12345', format: 1, duration_sec: 100,
       games: [{ game_number: 1, start_sec: 0, end_sec: 100, labels: [], course: 'unknown' }],
     });
     expect(loadFile(s.file)).toEqual(s.file);

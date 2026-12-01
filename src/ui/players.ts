@@ -23,6 +23,8 @@ export interface Player {
   setRate(rate: number): void;
   /** What the player says about the stream it is showing (YouTube: "hd1080", "medium", ...; local: width x height). */
   quality(): string;
+  /** [width, height] of the video in pixels, or null when the player does not report it (YouTube). */
+  resolution(): [number, number] | null;
   destroy(): void;
 }
 
@@ -118,6 +120,7 @@ export async function createYouTubePlayer(container: HTMLElement, id: string): P
     playing: () => yt.getPlayerState() === 1 || yt.getPlayerState() === 3,
     setRate: (rate) => yt.setPlaybackRate(rate),
     quality: () => yt.getPlaybackQuality() ?? '',
+    resolution: () => null,
     destroy: () => {
       window.clearInterval(refocus);
       yt.destroy();
@@ -183,6 +186,9 @@ export async function createLocalPlayer(container: HTMLElement, file: Blob | str
     video.onerror = () => reject(new Error('The browser could not open this video file.'));
     video.src = url;
   });
+  // A length or size the browser cannot state would be written into the label file as it is.
+  if (!(Number.isFinite(video.duration) && video.duration > 0)) throw new Error('The browser could not tell how long this video file is. Try an .mp4 copy.');
+  if (!(video.videoWidth > 0 && video.videoHeight > 0)) throw new Error('This file has no picture the browser can show.');
   container.replaceChildren(video);
   const fps = await measureFps(video);
 
@@ -219,6 +225,7 @@ export async function createLocalPlayer(container: HTMLElement, file: Blob | str
         video.playbackRate = rate;
       },
       quality: () => `${video.videoWidth}x${video.videoHeight}`,
+      resolution: () => [video.videoWidth, video.videoHeight],
       destroy: () => {
         alive = false;
         video.pause();
