@@ -44,9 +44,15 @@ it is at `~/Projects/RunItBack`.
 | Reference experience (keys, editing) | `tools/scene_labeler.py` |
 
 - **Never edit the RunItBack repo from here.**
-- This repo keeps a **copy** of the cases for its tests, with the RunItBack
-  commit it came from recorded beside it. Never change the copy by hand.
-- Every case must pass. If a case looks wrong, or the format needs a change,
+- This repo keeps a **copy** of the format's README and cases in
+  `test/label_format/`, made by `npm run sync-cases`. `SOURCE.json` there
+  records the RunItBack commit and a checksum of each file, and a test fails
+  when the copy no longer matches. Never change the copy by hand.
+- Every edit case and round-trip case must pass (`test/label_format.test.ts`).
+  The import cases (`cases/import/`) are RunItBack's checks before it imports
+  a file. They are copied but not run here yet; the tool will use them to
+  warn a labeller before a file is sent.
+- If a case looks wrong, or the format needs a change,
   message the RunItBack session (find it with ListAgents). Do not work around
   it here.
 
@@ -104,9 +110,11 @@ Node 24 or newer (the tests workflow runs on Node 24). Install once with `npm in
 |---|---|
 | `npm run dev` | Serves the page locally and reloads it when a file is saved |
 | `npm run check` | Type check. Runs twice: the whole project, then `src/core` alone without the browser's types, so browser code in the format logic fails |
-| `npm test` | The tests (Vitest), files named `src/**/*.test.ts` |
+| `npm test` | The tests (Vitest): `src/**/*.test.ts`, and `test/**/*.test.ts` which runs the shared cases |
 | `npm run build` | Builds the site into `dist/` |
 | `python3 scripts/check_secrets.py` | Scans every tracked file for keys and files that are never committed |
+| `npm run sync-cases` | Copies the shared cases again from `~/Projects/RunItBack` at its `main` |
+| `npm run check-cases` | Checks the copy against its recorded checksums, and says if RunItBack has newer cases |
 
 Once per clone, turn on the commit hook that runs the scan on staged files:
 `git config core.hooksPath scripts/hooks`. Use `git commit --no-verify` only
@@ -114,10 +122,11 @@ for a confirmed false alarm.
 
 | Path | Holds |
 |---|---|
-| `src/core/` | Format logic: no browser code |
+| `src/core/` | Format logic: no browser code. `file.ts` loads and saves, `segments.ts` holds the five edits, `time.ts` the stored times |
+| `test/` | The case runner and the copied cases |
 | `src/ui/` | The page (Preact) |
 | `measure/` | The timing measurement: a standalone page and a Python script, not part of the built site |
-| `scripts/` | The key scan and git hooks |
+| `scripts/` | The key scan, git hooks and the case sync script |
 
 ## Workflow for every change
 
@@ -150,9 +159,9 @@ their hooks or skills exist here.
 
 ## Not set up yet (as of 2026-12-01)
 
-The stack is scaffolded with a placeholder page. Still to do, in order: copy
-the cases with a sync script, write the format core and the case runner, then
-the tool, then the GitHub Pages deploy. The README lists the modes and
+The stack is scaffolded with a placeholder page, and the format core passes
+the shared edit and round-trip cases. Still to do, in order: the tool, then
+the GitHub Pages deploy. The README lists the modes and
 browsers not yet measured. Remove this section once these exist.
 
 Branch protection on `main` is pending the owner's decision (it is on for

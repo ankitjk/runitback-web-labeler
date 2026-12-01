@@ -33,7 +33,8 @@ skip their checks and say which were skipped.
    any difference. Also report when RunItBack's `main` has cases the copy lacks.
 4. **Every case runs.** The number of case files equals the number of cases
    the runner reports, for edits and for round trips. A case that is skipped
-   or filtered out is a finding.
+   or filtered out is a finding. The import cases are RunItBack's own checks;
+   report whether this repo runs them, as a note, not a finding.
 5. **Format logic has no browser code.** The modules that load, save, edit and
    compare label files do not touch `window`, `document`, the DOM or the video
    players, and do not import UI code.

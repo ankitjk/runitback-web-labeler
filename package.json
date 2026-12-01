@@ -8,18 +8,22 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit && tsc --noEmit -p tsconfig.core.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sync-cases": "node scripts/sync-label-format.mjs",
+    "check-cases": "node scripts/sync-label-format.mjs --check"
   },
   "dependencies": {
     "preact": "^11.2.0"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=24"
-  }
+  },
+  "license": "MIT"
 }

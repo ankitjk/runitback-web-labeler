@@ -7,6 +7,6 @@ export default defineConfig({
   base: './',
   plugins: [preact()],
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
   },
 });

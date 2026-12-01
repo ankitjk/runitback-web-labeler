@@ -5,8 +5,9 @@ time segments with classes; the tool writes one JSON label file per video. The
 classes come from a schema file, so the tool is not tied to any one project.
 
 **Status: not built yet.** This repo so far holds the project's rules
-(`CLAUDE.md`), a timing measurement (`measure/`) and the project skeleton
-with a placeholder page. There is no labelling tool to use.
+(`CLAUDE.md`), a timing measurement (`measure/`), the label-file logic
+(loading, saving and the five edits, tested against the shared cases) and a
+placeholder page. There is no labelling tool to use.
 
 ## Plan
 
@@ -61,6 +62,6 @@ Needs Node 24 or newer (the tests run on Node 24).
 npm install
 npm run dev      # serve the page locally
 npm run check    # type check
-npm test         # tests
+npm test         # tests, including the shared label-format cases
 npm run build    # build the site into dist/
 ```
