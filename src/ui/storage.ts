@@ -1,6 +1,6 @@
 // The browser's own storage (localStorage): a small key-and-text store that
-// stays on this computer, in this browser. It holds the schema address, the
-// handle, and the kept copy of the labels. Some private-browsing settings
+// stays on this computer, in this browser. It holds the handle and the kept
+// copy of the labels. Some private-browsing settings
 // turn it off, so every use allows for it being missing.
 import type { Store } from '../core/autosave';
 

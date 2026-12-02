@@ -6,6 +6,7 @@ import { fileName, fileText, keep, keptAt } from '../core/autosave';
 import type { LabelFile } from '../core/file';
 import { check, trusted, watch } from '../core/guard';
 import { commandFor } from '../core/keys';
+import { PROJECT } from '../core/project';
 import { exampleUrl, type GroupField } from '../core/schema';
 import { describe } from '../core/segments';
 import * as session from '../core/session';
@@ -318,6 +319,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     <div class="labeler">
       <header>
         <strong>{schema.project}</strong>
+        {start.otherSchema && <span class="error" title={schemaUrl}>Not {PROJECT}'s schema</span>}
         <span>{source.id}</span>
         <span>{source.kind === 'youtube' ? `YouTube player${knownQuality(state?.by.quality) ? ` · ${qualityLabel(state?.by.quality ?? '')}` : ''}` : `Local file${player ? ` · ${player.quality()}` : ''}`}</span>
         {current && <span>{cap(group)} {current.game_number} of {state?.file.games.length}</span>}
@@ -375,7 +377,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
             : mustChoose
             ? <span class="note warn">could not be measured: choose the video's frame rate before you can label</span>
             : state.by.fpsFrom === 'project'
-            ? <span class="note">given by the project's link</span>
+            ? <span class="note">given by the link</span>
             : state.by.fpsFrom === 'person'
             ? <span class="note">set by you</span>
             : <span class="note warn">not reported by the player: set it to the video's frame rate before you start</span>)}

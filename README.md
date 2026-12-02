@@ -1,8 +1,15 @@
 # web-labeler
 
-A video labelling tool that runs in the browser. You watch a video and mark
-time segments with classes; the tool writes one JSON label file per video. The
-classes come from a schema file, so the tool is not tied to any one project.
+The labeller for [RunItBack](https://github.com/ankitjk/RunItBack), which
+analyses Super Smash Bros. Ultimate sets. It runs in the browser: you watch a
+set and mark what is happening on screen, game by game, and the tool writes
+one JSON label file per video. RunItBack uses these files to train its scene
+classifier.
+
+Until 2026-12-02 this was built as a general-purpose labelling tool. It is
+now specific to RunItBack. The classes and stages are still read from
+RunItBack's schema file each time labelling starts, not written in this
+code.
 
 **Status: in progress.** You can open a video, label it, save the labels as a
 file and open that file again. It runs only on your own machine so far (see
@@ -11,7 +18,7 @@ screen (a custom player over YouTube's embedded player or over a video file
 from your disk, the keys, the segment strips and list), saving (below), the
 label-file logic tested against the shared cases, and a timing measurement
 (`measure/`), and the checks for YouTube mode (below). Not built: the checks
-before a file is sent to a project, and the public site. The page has been
+before a file is sent to RunItBack, and the public site. The page has been
 tried only in headless Chrome, driven by a script.
 
 ## Saving
@@ -34,7 +41,7 @@ tried only in headless Chrome, driven by a script.
   than a second from this video's. On a local file it is also refused when
   it states a different picture size, or a different frame rate than the one
   measured from your copy. The YouTube player reports neither, so on YouTube
-  the size is not checked, and the frame rate only when the project's link
+  the size is not checked, and the frame rate only when the link
   gives one.
 - On a local file, when the browser cannot measure the frame rate, you must
   choose it before the first label. On YouTube it is a setting you choose,
@@ -70,8 +77,8 @@ tried only in headless Chrome, driven by a script.
   stop the click itself. Tried once, in headless Chrome 158 on 2026-12-01,
   by telling the player from a script to load another video; a real click on
   the "More videos" panel has not been tried.
-- **Frame rate.** YouTube's player does not report it. A project can put it
-  in the link it hands out: `?schema=…&v=<video>&fps=60`. It is then fixed.
+- **Frame rate.** YouTube's player does not report it. RunItBack can put it
+  in the link it hands out: `?v=<video>&fps=60`. It is then fixed.
   Only common rates are taken (24, 25, 30, 50, 60, 120 and the 23.976,
   29.97 and 59.94 family); anything else is refused.
   Without it, it is a setting that starts at 60 with a warning. On a local
@@ -135,12 +142,18 @@ npm test         # tests, including the shared label-format cases
 npm run build    # build the site into dist/
 ```
 
-To try the page, start `npm run dev` and open the address it prints with a
-schema, for example the made-up one used by the tests:
+To try the page, start `npm run dev` and open the address it prints. When
+you start labelling it loads RunItBack's schema from
+`https://raw.githubusercontent.com/ankitjk/RunItBack/main/label_format/schemas/runitback.json`
+(tried once, on the built page in headless Chrome 158, 2026-12-02: the
+classes, the stage field and the example stills loaded).
+
+To try it against another schema, name it in the address. The made-up one
+used by the tests:
 
 ```
 http://localhost:5173/?schema=/test/fixtures/schema.json
 ```
 
-A real project gives its own schema address. RunItBack's is
-`https://raw.githubusercontent.com/ankitjk/RunItBack/main/label_format/schemas/runitback.json`.
+The first screen and the labelling screen then say the schema is not
+RunItBack's.

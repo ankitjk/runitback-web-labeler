@@ -40,7 +40,7 @@ export function frameAt(seconds: number, fps: number): number {
 export const COMMON_RATES = [24000 / 1001, 24, 25, 30000 / 1001, 30, 50, 60000 / 1001, 60, 120];
 
 /**
- * A frame rate written as text ("60", "59.94"), as a project's link gives it.
+ * A frame rate written as text ("60", "59.94"), as the link gives it.
  * A value within 0.01 of a common rate is that rate, so "59.94" is 60000/1001.
  * Null for anything else: the person cannot correct a link's rate on the
  * page, and YouTube's player cannot contradict it, so only rates videos

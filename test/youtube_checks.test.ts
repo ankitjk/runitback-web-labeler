@@ -107,7 +107,7 @@ describe('the frame rate a project supplies', () => {
     expect(chooseRate('local', 60000 / 1001, readRate('59.94'))).toEqual({ fps: 60000 / 1001, fpsFrom: 'video' });
     expect(chooseRate('local', null, 30)).toEqual({ fps: 30, fpsFrom: 'project' });
     expect(chooseRate('local', null, null)).toEqual({ fps: 60, fpsFrom: 'unset' });
-    expect(() => chooseRate('local', 30, 60)).toThrow(/30 frames per second, and the project's link says 60/);
+    expect(() => chooseRate('local', 30, 60)).toThrow(/30 frames per second, and the link says 60/);
   });
 
   it('cannot be changed by hand, lets a local file be labelled, and is not written on YouTube', () => {
@@ -119,7 +119,7 @@ describe('the frame rate a project supplies', () => {
 
   it('refuses a label file that states another rate than the project', () => {
     const file = span(fresh(local), 'idle', 0, 5).file; // fps 60
-    expect(() => openSession(file, 'f.json', ID, schema, { ...youtube, fps: 30, fpsFrom: 'project' })).toThrow(/f\.json: .*project's link says 30/);
+    expect(() => openSession(file, 'f.json', ID, schema, { ...youtube, fps: 30, fpsFrom: 'project' })).toThrow(/f\.json: .*the link says 30/);
     expect(() => openSession(file, 'f.json', ID, schema, { ...youtube, fps: 60, fpsFrom: 'project' })).not.toThrow();
   });
 });
