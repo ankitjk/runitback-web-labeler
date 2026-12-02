@@ -8,8 +8,9 @@ per video, which RunItBack imports as training data.
 **It is Smash-specific** (decided 2026-12-02; until then it was built as a
 general-purpose tool, and the commits up to pull request 8 follow that rule).
 The page may name RunItBack and Smash, and may have features only RunItBack
-needs. The general-purpose labeller is to be RunItBack's desktop tool
-(`tools/scene_labeler.py`), which is that repo's work, not this one's.
+needs. RunItBack's desktop tool (`tools/scene_labeler.py`) could become a
+general-purpose labeller one day. That is a possibility the owner is
+considering, not a plan, and it would be that repo's work, not this one's.
 
 What did not change: the classes, their keys, colours, definitions, example
 stills and the stages are **read from RunItBack's schema file each time
@@ -65,8 +66,10 @@ it is at `~/Projects/RunItBack`.
   when the copy no longer matches. Never change the copy by hand.
 - Every edit case and round-trip case must pass (`test/label_format.test.ts`).
   The import cases (`cases/import/`) are RunItBack's checks before it imports
-  a file. They are copied but not run here yet; the tool will use them to
-  warn a labeller before a file is sent.
+  a file. They must pass too, against `src/core/importCheck.ts`, which the
+  page uses to warn a labeller before a file is sent. They are written
+  against RunItBack's own classes, so `schemas/runitback.json` is copied with
+  them; the import-case runner is the only test that reads it.
 - If a case looks wrong, or the format needs a change,
   message the RunItBack session (find it with ListAgents). Do not work around
   it here.
@@ -140,8 +143,8 @@ for a confirmed false alarm.
 | Path | Holds |
 |---|---|
 | `src/core/` | Format logic: no browser code. `file.ts` loads and saves a label file, `segments.ts` holds the five edits, `time.ts` the stored times, `schema.ts` checks a schema, `keys.ts` lists the tool's own keys |
-| `test/` | The case runner, the copied cases, and a made-up schema for tests (`fixtures/schema.json`) |
-| `src/core/` (more) | `project.ts` names the project and its schema address. `session.ts` is the editing behaviour: every key press is one function there, and it records `mode` and `labelled_by` on each game it changes and checks a file before opening it (`openSession`). `guard.ts` decides what to do when YouTube's player shows another video. `autosave.ts` is the copy kept in the browser and the text of a saved file, `handle.ts` checks a handle. `markdown.ts` reads a schema's Markdown into data, `youtube.ts` reads a YouTube address |
+| `test/` | The case runner, the copied cases with RunItBack's schema (`label_format/`), and a made-up schema for the other tests (`fixtures/schema.json`) |
+| `src/core/` (more) | `project.ts` names the project and its schema address. `session.ts` is the editing behaviour: every key press is one function there, and it records `mode` and `labelled_by` on each game it changes and checks a file before opening it (`openSession`). `guard.ts` decides what to do when YouTube's player shows another video. `importCheck.ts` holds RunItBack's checks before it imports a file. `autosave.ts` is the copy kept in the browser and the text of a saved file, `handle.ts` checks a handle. `markdown.ts` reads a schema's Markdown into data, `youtube.ts` reads a YouTube address |
 | `src/ui/` | The page (Preact). `Setup.tsx` is the first screen, `Labeler.tsx` the labelling screen, `players.ts` the two video sources behind the tool's own controls, `storage.ts` the browser's storage, `strip.ts` draws the segment strips, `Markdown.tsx` shows a schema's Markdown as elements (never as HTML text) |
 | `measure/` | The timing measurement: a standalone page and a Python script, not part of the built site |
 | `scripts/` | The key scan, git hooks and the case sync script |
@@ -177,14 +180,15 @@ There is no changelog and no issue list yet (owner's decision, 2026-11-30).
 RunItBack and runitback-labeler have more process than this; do not assume
 their hooks or skills exist here.
 
-## Not set up yet (as of 2026-12-01)
+## Not set up yet (as of 2026-12-02)
 
 The labelling screen works in both modes and saves: a downloaded file, a copy
 kept in the browser, the handle, `mode`, `labelled_by`, and the refusals when
 a file is opened (gold on YouTube among them). The YouTube-mode checks exist: the
 low-quality warning, `youtube_quality`, stopping while the embedded player
-shows another video, and a frame rate supplied by the link (`fps=`). Still to
-do, in order: the checks before a file is sent, then the GitHub Pages deploy. Nothing in the page can mark a
+shows another video, and a frame rate supplied by the link (`fps=`). The
+checks before a file is sent exist ("Check file"). Still to do: the GitHub
+Pages deploy. Nothing in the page can mark a
 file gold; when that is added, it must refuse while any game has
 `mode: "youtube"`. The page has no automated tests: it was checked by
 driving it in headless Chrome with a throwaway script. The README lists the modes and

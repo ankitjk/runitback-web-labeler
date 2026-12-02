@@ -17,8 +17,8 @@ Development); there is no public site yet. Built so far: the labelling
 screen (a custom player over YouTube's embedded player or over a video file
 from your disk, the keys, the segment strips and list), saving (below), the
 label-file logic tested against the shared cases, and a timing measurement
-(`measure/`), and the checks for YouTube mode (below). Not built: the checks
-before a file is sent to RunItBack, and the public site. The page has been
+(`measure/`), the checks for YouTube mode and the checks before a file is
+sent (both below). Not built: the public site. The page has been
 tried only in headless Chrome, driven by a script.
 
 ## Saving
@@ -56,6 +56,26 @@ tried only in headless Chrome, driven by a script.
   [RunItBack](https://github.com/ankitjk/RunItBack/tree/main/label_format)
   together with test cases every tool must pass.
 - Built with Vite, TypeScript and Preact, hosted on GitHub Pages.
+
+## Before a file is sent
+
+**Check file** lists what RunItBack's import would refuse in the labels as
+they are now, and Save says when there is something on that list. The code
+behind it is a port of RunItBack's own checks (`tools/import_labels.py`
+there), tested against the same shared cases.
+
+Most of those checks already happen earlier: a file with an unknown class,
+an email address as a handle, another format, or a gold file with a game
+labelled on YouTube is refused when it is opened. What Check file can still
+find is overlapping segments (older files have them) and a missing frame
+rate, picture size or length. For a gold file it also lists the games that
+would count as gold. The role and the file name are taken from the file
+itself, so the page cannot find a mismatch in those.
+
+RunItBack's import also compares the frame rate, picture size and length
+with its own copy of the video. The page does not have that copy, so it
+cannot make those three checks. Tried once, on the built page in headless
+Chrome on 2026-12-02, with a file holding an overlap and no frame rate.
 
 ## YouTube mode
 

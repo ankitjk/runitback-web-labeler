@@ -24,7 +24,8 @@ skip their checks and say which were skipped.
    inside the copied cases, `measure/`, tests that load a case, and docs are
    allowed. Ordinary words that happen to be ids (such as "unknown") are
    findings only where the code uses them as that id. Check that the tests
-   use the made-up schema, not RunItBack's. Also check that a schema assigning one
+   use the made-up schema, not RunItBack's; the one exception is the
+   import-case runner, which reads the copied `schemas/runitback.json`. Also check that a schema assigning one
    of the tool's own command keys is refused, and that schema Markdown and
    image paths are sanitised before they are shown.
 2. **RunItBack is never written to.** No script or code path writes under
@@ -34,9 +35,8 @@ skip their checks and say which were skipped.
    (`git -C ~/Projects/RunItBack show <commit>:label_format/...`) and report
    any difference. Also report when RunItBack's `main` has cases the copy lacks.
 4. **Every case runs.** The number of case files equals the number of cases
-   the runner reports, for edits and for round trips. A case that is skipped
-   or filtered out is a finding. The import cases are RunItBack's own checks;
-   report whether this repo runs them, as a note, not a finding.
+   the runner reports, for edits, for round trips and for imports. A case
+   that is skipped or filtered out is a finding.
 5. **Format logic has no browser code.** The modules that load, save, edit and
    compare label files do not touch `window`, `document`, the DOM or the video
    players, and do not import UI code.
