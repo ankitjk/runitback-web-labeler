@@ -32,6 +32,13 @@ tried only in headless Chrome, driven by a script.
   your computer. The first screen offers to continue from it. Clearing the
   browser's data removes it, so the downloaded file is the one that counts.
   A second tab on the same video stops keeping a copy and says so.
+- **Download the kept copy** on the first screen saves that copy's labels
+  as a label file, without opening or checking them. It is the way to get
+  labels out when the copy can no longer be opened, for example after a
+  class was renamed in RunItBack's schema. The file can be corrected in a
+  text editor and opened again with "Open a label file". If the copy is too
+  damaged to find the labels in it, the stored text is saved untouched, and
+  it is not a label file until it is repaired by hand.
 - You choose a handle on the first screen. It is written on every group you
   edit, with whether you labelled on YouTube or on a local file. Label files
   are public, so use a made-up name; an email address is refused.

@@ -61,6 +61,29 @@ export function keptAt(store: Store, videoId: string): string | null {
   }
 }
 
+/**
+ * The kept copy for a video as the text of a file, without checking it: the
+ * way to get labels out when they can no longer be opened (a class the schema
+ * dropped, another copy of the video, damage). Null when there is no copy.
+ *
+ * The labels are written as a label file is. If the copy cannot be read that
+ * far, the stored text is returned as it is, so nothing is lost. No number is
+ * re-rounded: the text is only parsed and written again.
+ */
+export function keptText(store: Store, videoId: string): { name: string; text: string } | null {
+  const stored = store.getItem(keyFor(videoId));
+  if (stored === null) return null;
+  const name = `${videoId}.json`;
+  try {
+    const record: unknown = JSON.parse(stored);
+    const file = typeof record === 'object' && record !== null ? (record as { file?: unknown }).file : undefined;
+    if (typeof file === 'object' && file !== null) return { name, text: `${JSON.stringify(file, null, 2)}\n` };
+  } catch {
+    // Not JSON: fall through to the stored text.
+  }
+  return { name, text: stored };
+}
+
 /** True when two label files hold the same thing. */
 export function sameFile(a: LabelFile, b: LabelFile): boolean {
   return fileText(a) === fileText(b);

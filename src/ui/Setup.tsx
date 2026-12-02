@@ -1,13 +1,14 @@
 // The first screen: which video, who is labelling, which labels
 // to start from, and where the picture comes from.
 import { useMemo, useState } from 'preact/hooks';
-import { kept, sameFile, type Kept } from '../core/autosave';
+import { kept, keptText, sameFile, type Kept } from '../core/autosave';
 import { loadFile, type LabelFile } from '../core/file';
 import { checkHandle } from '../core/handle';
 import { PROJECT, schemaAddress } from '../core/project';
 import { loadSchema, type Schema } from '../core/schema';
 import { readRate } from '../core/time';
 import { videoId, watchUrl } from '../core/youtube';
+import { download } from './download';
 import { browserStore, remember, remembered } from './storage';
 
 export type Source = { kind: 'youtube'; id: string } | { kind: 'local'; id: string; file: Blob | string };
@@ -79,6 +80,15 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
   }, [id]);
   // What will be used when nothing was chosen: the kept copy if there is one, else an opened file, else a new file.
   const choice = from ?? (copy.kept ? 'kept' : opened ? 'file' : 'new');
+
+  /** Hand over the kept copy as a file, unchecked: the way out when it can no longer be opened. */
+  function downloadKept() {
+    const store = browserStore();
+    const out = id && store ? keptText(store, id) : null;
+    if (!out) return setError('There is no copy of this video kept in this browser.');
+    download(out.name, out.text);
+    setError('');
+  }
 
   async function openLabels(file: File) {
     setError('');
@@ -181,6 +191,15 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
           </label>
         )}
         {copy.error && <p class="error">{copy.error}</p>}
+        {(copy.kept || copy.error) && (
+          <p class="rescue">
+            <button type="button" onClick={downloadKept}>Download the kept copy</button>
+            <small>
+              Saves the copy's labels as {id}.json without opening or checking them. Use it when the copy cannot be opened:
+              the file can be corrected and opened again with "Open a label file". The copy in the browser is not changed.
+            </small>
+          </p>
+        )}
         <label>
           <input type="radio" name="from" checked={choice === 'file'} onChange={() => setFrom('file')} />
           Open a label file:{' '}
