@@ -1,9 +1,14 @@
-# web-labeler
+# runitback-web-labeler
 
 RunItBack's labeller for Super Smash Bros. Ultimate sets. It runs in the
 browser, hosted on GitHub Pages from a public repo. A person watches a set and
 marks time segments with scene classes; the tool writes one JSON label file
 per video, which RunItBack imports as training data.
+
+The repo was named `web-labeler` until 2026-12-02. Two things keep the old
+name on purpose: the keys of the browser's storage (`web-labeler:…`), so a
+copy kept before the rename is still found, and the owner's folder for this
+repo.
 
 **It is Smash-specific** (decided 2026-12-02; until then it was built as a
 general-purpose tool, and the commits up to pull request 8 follow that rule).

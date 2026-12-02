@@ -1,4 +1,4 @@
-# web-labeler
+# runitback-web-labeler
 
 The labeller for [RunItBack](https://github.com/ankitjk/RunItBack), which
 analyses Super Smash Bros. Ultimate sets. It runs in the browser: you watch a
@@ -14,7 +14,7 @@ code.
 **Status: in progress.** You can open a video, label it, save the labels as a
 file and open that file again. **There is no public site yet** (as of
 2026-12-02): the `deploy` workflow will publish every merge to `main` to
-`https://ankitjk.github.io/web-labeler/` once GitHub Pages is turned on for
+`https://ankitjk.github.io/runitback-web-labeler/` once GitHub Pages is turned on for
 the repo (Settings > Pages > Source: GitHub Actions). That has not happened,
 and the address has not been opened. Built so far: the labelling
 screen (a custom player over YouTube's embedded player or over a video file
@@ -65,7 +65,7 @@ by a script, and only when served from the developer's own machine.
 - The label file follows "label format 1", defined in
   [RunItBack](https://github.com/ankitjk/RunItBack/tree/main/label_format)
   together with test cases every tool must pass.
-- Built with Vite, TypeScript and Preact, hosted on GitHub Pages.
+- Built with Vite, TypeScript and Preact, to be hosted on GitHub Pages.
 
 ## Before a file is sent
 
