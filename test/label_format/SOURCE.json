@@ -54,6 +54,7 @@
     "cases/roundtrip/segment_may_start_before_its_game.json": "1055b681639573296dfbf2c0856404b92066cd34d48b5eaf863582f4d17415d3",
     "cases/roundtrip/stage_kept.json": "bfcd3ba1da52028e0be72d1b9f576226c922118ec5f569e166d1d200c2f18319",
     "cases/roundtrip/unknown_fields_kept_at_every_level.json": "ab366aec342a0f809103da27d25388261feee54c3163ec516d9775f96cd5be01",
-    "cases/roundtrip/web_labeller_game_fields_kept.json": "a616927cee8981363bc488bd6a563b60ec9b680367887050eb82f0131a1b7ec5"
+    "cases/roundtrip/web_labeller_game_fields_kept.json": "a616927cee8981363bc488bd6a563b60ec9b680367887050eb82f0131a1b7ec5",
+    "schemas/runitback.json": "96aebac2c5ca6625b69c83cc65c51ade52b6256f4fabbc0c23019a702e8f3da9"
   }
 }

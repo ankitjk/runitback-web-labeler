@@ -11,7 +11,9 @@
 // The copy is taken from what is committed in RunItBack (not from files being
 // edited there), and SOURCE.json records the commit and a checksum of every
 // file. The tests fail when the copy no longer matches SOURCE.json.
-// The schema and its example images are not copied: the tool loads a schema by URL.
+// The schema file is copied too, because the import cases are checked against
+// its classes. Only the tests read that copy: the page loads the schema by URL.
+// The schema's example images are not copied.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -23,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const COPY = path.join(ROOT, 'test', 'label_format');
 const SOURCE = path.join(COPY, 'SOURCE.json');
-const WANTED = ['label_format/README.md', 'label_format/cases'];
+const WANTED = ['label_format/README.md', 'label_format/cases', 'label_format/schemas/runitback.json'];
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);

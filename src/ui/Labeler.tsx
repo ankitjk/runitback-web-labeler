@@ -3,7 +3,8 @@
 // Every key press becomes one function of core/session.ts.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fileName, fileText, keep, keptAt } from '../core/autosave';
-import type { LabelFile } from '../core/file';
+import { saveFile, type LabelFile } from '../core/file';
+import { checkForImport, GOLD_MAX_UNLABELLED_SEC, goldGamesCounted } from '../core/importCheck';
 import { check, trusted, watch } from '../core/guard';
 import { commandFor } from '../core/keys';
 import { PROJECT } from '../core/project';
@@ -51,10 +52,11 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const [playing, setPlaying] = useState(false);
   const [panel, setPanel] = useState<string | null>(null); // a class id, or 'guide'
   const [choosing, setChoosing] = useState<GroupField | null>(null);
+  const [checking, setChecking] = useState(false); // the list of what would be refused is open
 
   // The newest values, for the key handler and the drawing loop.
-  const live = useRef({ state, player, fps, choosing, stride });
-  live.current = { state, player, fps, choosing, stride };
+  const live = useRef({ state, player, fps, choosing, stride, checking });
+  live.current = { state, player, fps, choosing, stride, checking };
 
   const colors = useMemo(() => new Map(schema.classes.map((c) => [c.id, c.color])), [schema]);
   const colorOf = (cls: string) => colors.get(cls) ?? UNKNOWN_CLASS;
@@ -119,6 +121,19 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     }
   }, [state?.file, inFile]);
   const dirty = state !== null && state.file !== inFile;
+
+  // What the project's import would refuse in the file as it would be saved now.
+  const classIds = useMemo(() => schema.classes.map((c) => c.id), [schema]);
+  const sent = useMemo(() => {
+    // A file with no label in it is not sent, and what it lacks (the video's details) is written with the first label.
+    if (!state || state.file.games.every((g) => g.labels.length === 0)) return { empty: true, problems: [], gold: null as unknown[] | null };
+    const data = saveFile(state.file);
+    const role = state.file.role === 'gold' ? 'gold' : 'training';
+    // The import also compares the file with its own copy of the video; the page does not have that copy.
+    return { empty: false, problems: checkForImport(data, fileName(state.file), role, null, classIds), gold: role === 'gold' ? goldGamesCounted(data) : null };
+  }, [state?.file, classIds]);
+  const refusals = useRef(0);
+  refusals.current = sent.problems.length;
   // On a local file the rate is written into the label file, so it is never left at a default nobody confirmed.
   const mustChoose = state !== null && state.by.mode === 'local' && state.by.fpsFrom === 'unset' && !('fps' in state.file);
 
@@ -136,7 +151,8 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     setInFile(s.file);
     setSaved(true);
     const open = s.pending?.kind === 'open' ? ` The open ${s.pending.cls} label is not in it: close it with E and save again.` : '';
-    setState((x) => (x ? { ...x, message: `Download of ${name} started: check that it arrived. The file must keep exactly this name, so rename it if your browser changed it.${open}` } : x));
+    const refused = refusals.current > 0 ? ` ${PROJECT} would refuse this file (${refusals.current} problem(s)): press "Check file".` : '';
+    setState((x) => (x ? { ...x, message: `Download of ${name} started: check that it arrived. The file must keep exactly this name, so rename it if your browser changed it.${open}${refused}` } : x));
   };
 
   /** The playhead as a stored time: the start of the frame on screen. */
@@ -152,7 +168,8 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     const classByKey = new Map(schema.classes.map((c) => [c.key.toLowerCase(), c.id]));
     const fieldByKey = new Map(schema.groupFields.map((f) => [f.key.toLowerCase(), f]));
     const onKey = (e: KeyboardEvent) => {
-      const { player: p, fps: f, state: s, choosing: dialog } = live.current;
+      const { player: p, fps: f, state: s } = live.current;
+      const dialog = live.current.choosing || live.current.checking;
       const target = e.target as HTMLElement | null;
       // Typing in a field is not a command. The timeline is a field too, but it takes no typing.
       const typing = target && (/^(SELECT|TEXTAREA)$/.test(target.tagName) || (target instanceof HTMLInputElement && target.type !== 'range'));
@@ -162,12 +179,15 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         e.preventDefault(); // or the browser offers to save the page itself
         return save();
       }
-      if (s.stopped !== null) return e.preventDefault(); // the player is showing another video: no key acts on it
       if (dialog) {
         // While the chooser is open, only Esc does anything, so no key edits behind it.
-        if (key === 'Escape') setChoosing(null);
+        if (key === 'Escape') {
+          setChoosing(null);
+          setChecking(false);
+        }
         return e.preventDefault();
       }
+      if (s.stopped !== null) return e.preventDefault(); // the player is showing another video: no key acts on it
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && key === 'z') {
         e.preventDefault();
         return setState((x) => (x ? session.undo(x) : x));
@@ -334,6 +354,9 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         {keepError ? <span class="error" role="alert">No copy is kept in this browser ({keepError}). Save to a file often.</span>
           : dirty ? <span class="unsaved">Not saved to a file yet. A copy is kept in this browser.</span>
           : <span>{saved ? 'Download started for these labels' : start.labels ? 'No changes yet' : 'Nothing to save yet'}</span>}
+        <button class={sent.problems.length ? 'bad' : ''} onClick={() => setChecking(true)} disabled={!state} title={`What ${PROJECT} would refuse in this file`}>
+          Check file{sent.problems.length ? ` (${sent.problems.length})` : ''}
+        </button>
         <button onClick={save} disabled={!state} title={`Ctrl+S. Downloads ${source.id}.json`}>Save file</button>
         <button onClick={leave}>Close video</button>
       </header>
@@ -452,6 +475,29 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
           <p>Strips: click to jump and select. Hatched = needs review, red = overlap, dark = unlabelled.</p>
         </section>
       </div>
+
+      {checking && state && (
+        <div class="dialog" onClick={() => setChecking(false)}>
+          <div class="check" onClick={(e) => e.stopPropagation()}>
+            <h3>Before you send {fileName(state.file)}</h3>
+            {sent.empty ? <p>There are no labels in this file yet.</p>
+              : sent.problems.length === 0
+              ? <p class="fine">Nothing found that {PROJECT} would refuse.</p>
+              : <>
+                  <p>{PROJECT} would refuse this file as it is now:</p>
+                  <ul>{sent.problems.map((p) => <li>{p.message} <small>({p.code})</small></li>)}</ul>
+                </>}
+            {sent.gold && <p>This is a gold file. {cap(group)}s that would count as gold: {sent.gold.length ? sent.gold.join(', ') : 'none'} (a {group} counts when at most {GOLD_MAX_UNLABELLED_SEC} seconds of it are unlabelled).</p>}
+            {state.pending?.kind === 'open' && <p>The open {state.pending.cls} label is not in the file until you close it with E.</p>}
+            <p>
+              These are the checks {PROJECT} makes before it imports a file. It also compares the frame rate, picture size and length
+              with its own copy of the video, which this page cannot do. The file must be sent with exactly the name {fileName(state.file)}.
+            </p>
+            <button onClick={() => setChecking(false)}>Close</button>
+            <p>Esc closes this.</p>
+          </div>
+        </div>
+      )}
 
       {choosing && current && (
         <div class="dialog" onClick={() => setChoosing(null)}>

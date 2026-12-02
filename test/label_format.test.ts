@@ -1,6 +1,8 @@
 // Runs the shared label-format cases copied from RunItBack (test/label_format/).
 // Every edit case and every round-trip case must pass: this is what makes this
-// tool's label files interchangeable with the other tools'.
+// tool's label files interchangeable with the other tools'. Every import case
+// must pass too: they are RunItBack's checks before it imports a file, and the
+// page runs the same checks to warn before a file is sent.
 //
 // The copy is never edited here. The first test fails if it no longer matches
 // the checksums recorded when it was copied (scripts/sync-label-format.mjs).
@@ -10,6 +12,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadFile, saveFile } from '../src/core/file';
+import { checkForImport, goldGamesCounted, type Role, type VideoFacts } from '../src/core/importCheck';
+import { loadSchema } from '../src/core/schema';
 import { applyEdit, EditError, overlaps, type Edit, type Segment } from '../src/core/segments';
 
 const COPY = path.join(import.meta.dirname, 'label_format');
@@ -47,6 +51,7 @@ const show = (v: unknown) => JSON.stringify(v, null, 1);
 
 interface EditCase { rule: string; before: Segment[]; edit: Edit; after?: Segment[]; refused?: boolean }
 interface RoundTripCase { rule: string; file: unknown; saved?: unknown }
+interface ImportCase { rule: string; import_as: Role; file_name: string; video: VideoFacts; file: unknown; refused: string[]; gold_games_counted?: number[] }
 
 describe('the copy of the shared cases', () => {
   const source = JSON.parse(fs.readFileSync(path.join(COPY, 'SOURCE.json'), 'utf8')) as { commit: string; files: Record<string, string> };
@@ -70,6 +75,11 @@ describe('the copy of the shared cases', () => {
   it('has edit and round-trip cases to run', () => {
     expect(cases('edits').length).toBeGreaterThan(0);
     expect(cases('roundtrip').length).toBeGreaterThan(0);
+  });
+
+  it('has import cases to run, and RunItBack\'s schema to check them against', () => {
+    expect(cases('import').length).toBeGreaterThan(0);
+    expect(runitbackClasses().length).toBeGreaterThan(0);
   });
 });
 
@@ -97,5 +107,39 @@ describe('round-trip cases', () => {
     const expected = c.saved ?? c.file;
     expect(same(saved, expected), `${c.rule}\n got:      ${show(saved)}\n expected: ${show(expected)}`).toBe(true);
     expect(input, 'loading must not change the data it was given').toEqual(c.file);
+  });
+});
+
+// The import cases are written against RunItBack's own classes, so this is the
+// one place a test reads RunItBack's schema (the copy, never the network).
+function runitbackClasses(): string[] {
+  const file = path.join(COPY, 'schemas', 'runitback.json');
+  return loadSchema(JSON.parse(fs.readFileSync(file, 'utf8')), 'runitback.json').classes.map((c) => c.id);
+}
+
+describe('import cases', () => {
+  const classes = runitbackClasses();
+  it.each(cases<ImportCase>('import'))('%s', (_name, c) => {
+    const input = structuredClone(c.file);
+    const problems = checkForImport(input, c.file_name, c.import_as, c.video, classes);
+    const codes = [...new Set(problems.map((p) => p.code))].sort();
+    expect(codes, `${c.rule}\n got: ${show(problems)}`).toEqual([...new Set(c.refused)].sort());
+    for (const p of problems) expect(p.message, p.code).toBeTruthy();
+    if (c.gold_games_counted) expect(goldGamesCounted(input), c.rule).toEqual(c.gold_games_counted);
+    expect(input, 'checking must not change the data it was given').toEqual(c.file);
+  });
+});
+
+// The page has no copy of RunItBack's video, so it passes none.
+describe('import checks without RunItBack\'s copy of the video', () => {
+  const classes = runitbackClasses();
+  const versus = ['fps_mismatch', 'resolution_mismatch', 'duration_mismatch'];
+  it.each(cases<ImportCase>('import'))('%s: only the comparisons with the video are left out', (_name, c) => {
+    const codes = [...new Set(checkForImport(c.file, c.file_name, c.import_as, null, classes).map((p) => p.code))].sort();
+    expect(codes).toEqual([...new Set(c.refused)].filter((code) => !versus.includes(code)).sort());
+  });
+  it('covers each of the three comparisons', () => {
+    const seen = new Set(cases<ImportCase>('import').flatMap(([, c]) => c.refused));
+    for (const code of versus) expect(seen.has(code), code).toBe(true);
   });
 });
