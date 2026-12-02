@@ -1,0 +1,77 @@
+// The copy of the labels kept in the browser, so a closed tab or a crash does
+// not lose work. One copy per video. It is written after every change and
+// never leaves the browser: only "Save" makes a file the person can send.
+//
+// The browser's storage is passed in, so this runs in Node for the tests.
+
+import { loadFile, LoadError, saveFile, type LabelFile } from './file';
+
+/** The part of the browser's localStorage this needs. */
+export interface Store {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export interface Kept {
+  file: LabelFile;
+  /** When the copy was written, as an ISO date and time. */
+  keptAt: string;
+  /** True when a download of this exact copy was started. A page cannot tell whether the download finished. */
+  inAFile: boolean;
+}
+
+const keyFor = (videoId: string) => `web-labeler:labels:${videoId}`;
+
+/** Keep a copy. Throws when the browser refuses (storage full or turned off). */
+export function keep(store: Store, file: LabelFile, keptAt: string, inAFile: boolean): void {
+  store.setItem(keyFor(file.video_id), JSON.stringify({ keptAt, inAFile, file: saveFile(file) }));
+}
+
+/** The kept copy for a video, or null when there is none. A damaged copy is refused, not dropped. */
+export function kept(store: Store, videoId: string): Kept | null {
+  const text = store.getItem(keyFor(videoId));
+  if (text === null) return null;
+  const name = `the copy of ${videoId} kept in this browser`;
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new LoadError(`${name}: it is not readable JSON`);
+  }
+  const record = data as { keptAt?: unknown; inAFile?: unknown; file?: unknown } | null;
+  if (typeof record !== 'object' || record === null || typeof record.keptAt !== 'string') throw new LoadError(`${name}: it is not a kept copy`);
+  const file = loadFile(record.file, name);
+  if (file.video_id !== videoId) throw new LoadError(`${name}: it holds labels for ${file.video_id}`);
+  return { file, keptAt: record.keptAt, inAFile: record.inAFile === true };
+}
+
+/**
+ * When the kept copy for a video was last written, or null when there is none
+ * or it cannot be read. Two tabs on one video share one copy: each compares
+ * this with what it last wrote, so neither replaces the other's work unseen.
+ */
+export function keptAt(store: Store, videoId: string): string | null {
+  try {
+    const record: unknown = JSON.parse(store.getItem(keyFor(videoId)) ?? 'null');
+    const at = typeof record === 'object' && record !== null ? (record as { keptAt?: unknown }).keptAt : null;
+    return typeof at === 'string' ? at : null;
+  } catch {
+    return null;
+  }
+}
+
+/** True when two label files hold the same thing. */
+export function sameFile(a: LabelFile, b: LabelFile): boolean {
+  return fileText(a) === fileText(b);
+}
+
+export function forget(store: Store, videoId: string): void {
+  store.removeItem(keyFor(videoId));
+}
+
+/** The text of a label file as it is written to disk, and the name the format requires for it. */
+export function fileText(file: LabelFile): string {
+  return `${JSON.stringify(saveFile(file), null, 2)}\n`;
+}
+export const fileName = (file: LabelFile) => `${file.video_id}.json`;

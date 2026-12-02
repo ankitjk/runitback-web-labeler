@@ -18,6 +18,9 @@ h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: 
 .setup label { display: block; margin: 1rem 0; font-weight: 600; }
 .setup label input[type='text'], .setup label input[type='url'] { display: block; width: 100%; margin-top: 4px; font-weight: 400; }
 .setup small { display: block; font-weight: 400; color: var(--dim); }
+.setup fieldset.labels { border: 1px solid var(--line); border-radius: 8px; margin: 1rem 0; padding: 0.5rem 1rem; }
+.setup fieldset.labels legend { font-weight: 600; padding: 0 4px; }
+.setup fieldset.labels label { margin: 0.4rem 0; font-weight: 400; }
 .setup .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .setup .choices section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
 .setup .choices h2 { font-size: 16px; }

@@ -127,8 +127,8 @@ for a confirmed false alarm.
 |---|---|
 | `src/core/` | Format logic: no browser code. `file.ts` loads and saves a label file, `segments.ts` holds the five edits, `time.ts` the stored times, `schema.ts` checks a schema, `keys.ts` lists the tool's own keys |
 | `test/` | The case runner, the copied cases, and a made-up schema for tests (`fixtures/schema.json`) |
-| `src/core/` (more) | `session.ts` is the editing behaviour: every key press is one function there. `markdown.ts` reads a schema's Markdown into data, `youtube.ts` reads a YouTube address |
-| `src/ui/` | The page (Preact). `Setup.tsx` is the first screen, `Labeler.tsx` the labelling screen, `players.ts` the two video sources behind the tool's own controls, `strip.ts` draws the segment strips, `Markdown.tsx` shows a schema's Markdown as elements (never as HTML text) |
+| `src/core/` (more) | `session.ts` is the editing behaviour: every key press is one function there, and it records `mode` and `labelled_by` on each game it changes and checks a file before opening it (`openSession`). `autosave.ts` is the copy kept in the browser and the text of a saved file, `handle.ts` checks a handle. `markdown.ts` reads a schema's Markdown into data, `youtube.ts` reads a YouTube address |
+| `src/ui/` | The page (Preact). `Setup.tsx` is the first screen, `Labeler.tsx` the labelling screen, `players.ts` the two video sources behind the tool's own controls, `storage.ts` the browser's storage, `strip.ts` draws the segment strips, `Markdown.tsx` shows a schema's Markdown as elements (never as HTML text) |
 | `measure/` | The timing measurement: a standalone page and a Python script, not part of the built site |
 | `scripts/` | The key scan, git hooks and the case sync script |
 
@@ -165,10 +165,13 @@ their hooks or skills exist here.
 
 ## Not set up yet (as of 2026-12-01)
 
-The labelling screen works in both modes but **cannot save**. Still to do, in
-order: saving and re-opening a file (with autosave, the handle, and the
-fields the format expects), the YouTube-mode checks (quality warning,
-`youtube_quality`, refusing gold), the checks before a file is sent, then the
-GitHub Pages deploy. The page has no automated tests: it was checked by
+The labelling screen works in both modes and saves: a downloaded file, a copy
+kept in the browser, the handle, `mode`, `labelled_by`, and the refusals when
+a file is opened (gold on YouTube among them). Still to do, in order: the
+rest of the YouTube-mode checks (quality warning, `youtube_quality`, noticing
+when the embedded player has moved to another video), the checks before a
+file is sent, then the GitHub Pages deploy. Nothing in the page can mark a
+file gold; when that is added, it must refuse while any game has
+`mode: "youtube"`. The page has no automated tests: it was checked by
 driving it in headless Chrome with a throwaway script. The README lists the modes and
 browsers not yet measured. Remove this section once these exist.

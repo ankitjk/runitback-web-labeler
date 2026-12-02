@@ -4,13 +4,41 @@ A video labelling tool that runs in the browser. You watch a video and mark
 time segments with classes; the tool writes one JSON label file per video. The
 classes come from a schema file, so the tool is not tied to any one project.
 
-**Status: in progress.** You can open a video and label it, but **nothing can
-be saved yet**, so it is not usable for real work. Built so far: the labelling
+**Status: in progress.** You can open a video, label it, save the labels as a
+file and open that file again. It runs only on your own machine so far (see
+Development); there is no public site yet. Built so far: the labelling
 screen (a custom player over YouTube's embedded player or over a video file
-from your disk, the keys, the segment strips and list), the label-file logic
-tested against the shared cases, and a timing measurement (`measure/`). Not
-built: saving and re-opening a label file, the checks specific to YouTube
-mode, and the public site.
+from your disk, the keys, the segment strips and list), saving (below), the
+label-file logic tested against the shared cases, and a timing measurement
+(`measure/`). Not built: the remaining checks specific to YouTube mode (a
+warning for a low-quality stream, recording `youtube_quality`), the checks
+before a file is sent to a project, and the public site. The page has been
+tried only in headless Chrome, driven by a script.
+
+## Saving
+
+- **Save file** (or Ctrl+S) downloads the labels as `<video id>.json`. A web
+  page cannot write to your disk on its own, so the browser downloads the
+  file each time, and the page cannot tell whether a download arrived. The
+  file must keep its name; if the browser gave a repeat download another
+  name, rename it.
+- After every change a copy is also kept in the browser's own storage, on
+  your computer. The first screen offers to continue from it. Clearing the
+  browser's data removes it, so the downloaded file is the one that counts.
+  A second tab on the same video stops keeping a copy and says so.
+- You choose a handle on the first screen. It is written on every group you
+  edit, with whether you labelled on YouTube or on a local file. Label files
+  are public, so use a made-up name; an email address is refused.
+- A label file is refused, with the reason, when it is for another video,
+  uses a class the schema does not have, holds an email address as a handle,
+  is a gold file opened on the YouTube player, or states a video length more
+  than a second from this video's. On a local file it is also refused when
+  it states a different picture size, or a different frame rate than the one
+  measured from your copy. The YouTube player reports neither, so on YouTube
+  these two are not checked.
+- On a local file, when the browser cannot measure the frame rate, you must
+  choose it before the first label. On YouTube it is a setting you choose,
+  shown with a warning, and it is not written into the file.
 
 ## Plan
 

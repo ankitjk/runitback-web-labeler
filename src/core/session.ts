@@ -13,8 +13,8 @@
 //
 // Times passed in (`now`) are stored times: the caller has already rounded them.
 
-import type { Game, LabelFile } from './file';
-import type { GroupField } from './schema';
+import { LoadError, type Game, type LabelFile } from './file';
+import type { GroupField, Schema } from './schema';
 import { cut, describe, EditError, label, moveEdge, remove, segmentAt, setClass, type Segment } from './segments';
 
 export type Pending =
@@ -23,28 +23,47 @@ export type Pending =
   | { kind: 'change'; index: number } // the next class key changes this segment's class
   | null;
 
+/**
+ * Who is editing, and on what. The format has the web labeller record this on
+ * every game it edits (its README, "Written by the web labeller").
+ */
+export interface Recorder {
+  /** The name the person chose. Never an email or a real name: the files are public. */
+  handle: string;
+  mode: 'local' | 'youtube';
+  /** Length of the video in seconds, as the player reports it. */
+  duration: number;
+  /** The frame rate the times are stored at. Written to the file in local mode only: YouTube's player does not report it. */
+  fps: number;
+  /** Where the rate came from: measured from the video, chosen by the person, or neither yet (a default nobody confirmed). */
+  fpsFrom: 'video' | 'person' | 'unset';
+  /** [width, height] of the video. Null in YouTube mode: the player does not report it. */
+  resolution: [number, number] | null;
+}
+
 export interface Session {
   file: LabelFile;
+  by: Recorder;
   /** Index of the group (game) being edited: the one the playhead is in. */
   game: number;
   pending: Pending;
   /** Index of the selected segment in the current group, or null. */
   selected: number | null;
-  /** The groups as they were before each change, newest last. */
-  undo: { game: number; games: Game[] }[];
+  /** The file as it was before each change, newest last. */
+  undo: { game: number; file: LabelFile }[];
   /** What just happened, for the status line. */
   message: string;
   /** How many changes have been made or undone since the session began (for knowing whether there is unsaved work). */
   changes: number;
 }
 
-export function startSession(file: LabelFile): Session {
-  return { file, game: 0, pending: null, selected: null, undo: [], message: 'Ready. Press a class key to start labelling.', changes: 0 };
+export function startSession(file: LabelFile, by: Recorder): Session {
+  return { file, by, game: 0, pending: null, selected: null, undo: [], message: 'Ready. Press a class key to start labelling.', changes: 0 };
 }
 
 /** A new file for a video: one group covering all of it. */
 export function newFile(videoId: string, videoPath: string, duration: number, fields: GroupField[]): LabelFile {
-  return { video_id: videoId, video_path: videoPath, format: 1, games: [newGroup(1, 0, duration, fields)] };
+  return { video_id: videoId, video_path: videoPath, format: 1, duration_sec: duration, games: [newGroup(1, 0, duration, fields)] };
 }
 
 function newGroup(number: number, start: number, end: number, fields: GroupField[]): Game {
@@ -62,12 +81,109 @@ export function currentGroup(s: Session): Game {
 const t3 = (t: number) => `${t.toFixed(3)}s`;
 const say = (s: Session, message: string): Session => ({ ...s, message });
 
-function withGames(s: Session, games: Game[], changes: Partial<Session>): Session {
-  return { ...s, file: { ...s.file, games }, undo: [...s.undo, { game: s.game, games: s.file.games }], changes: s.changes + 1, ...changes };
+/** A game this session changed: its mode and the handle are recorded on it. */
+function stamped(game: Game, by: Recorder, times: boolean): Game {
+  const before = Array.isArray(game.labelled_by) ? (game.labelled_by as string[]) : [];
+  return {
+    ...game,
+    // The format's rule: "youtube" if any segment of the game was made or moved
+    // on YouTube, since then its times cannot all be trusted to the frame. An
+    // edit that makes or moves no time (a class change, a delete) leaves it.
+    mode: (times && by.mode === 'youtube') || game.mode === 'youtube' ? 'youtube' : 'local',
+    labelled_by: before.includes(by.handle) ? before : [...before, by.handle],
+  };
+}
+
+/**
+ * Put changed games into the file. Each game that differs from before gets the
+ * mode and handle, and the file gets what is known about the video if it does
+ * not say yet. Undo takes all of it back, since it restores the whole file.
+ * `times` says whether the change made or moved a segment's time.
+ *
+ * On a local file the frame rate is written into the file as a fact about the
+ * video, so a change is refused until the rate was measured or chosen.
+ */
+function withGames(s: Session, games: Game[], changes: Partial<Session>, times: boolean): Session {
+  if (s.by.mode === 'local' && s.by.fpsFrom === 'unset' && !('fps' in s.file)) {
+    return say(s, "Nothing was changed: the video's frame rate could not be measured. Choose it under the video first.");
+  }
+  const file: LabelFile = { ...s.file, games: games.map((g, i) => (g === s.file.games[i] ? g : stamped(g, s.by, times))) };
+  if (!('duration_sec' in file)) file.duration_sec = s.by.duration;
+  if (s.by.mode === 'local') {
+    if (!('fps' in file)) file.fps = s.by.fps;
+    if (s.by.resolution !== null && !('resolution' in file)) file.resolution = s.by.resolution;
+  }
+  return { ...s, file, undo: [...s.undo, { game: s.game, file: s.file }], changes: s.changes + 1, ...changes };
+}
+
+/** Use another frame rate. Only possible before the first change, so every time in a session is on one grid. */
+export function setFrameRate(s: Session, fps: number): Session {
+  if (s.changes > 0 || 'fps' in s.file) return say(s, 'The frame rate cannot change once labelling has begun');
+  return { ...s, by: { ...s.by, fps, fpsFrom: 'person' }, message: `Frame rate set to ${Math.round(fps * 1000) / 1000}.` };
+}
+
+const MODES = ['local', 'youtube'];
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** How far the player's length may be from the file's. Players report a length a little off the true one. */
+export const DURATION_TOLERANCE = 1;
+
+/**
+ * Start a session on a loaded label file, after checking that the file agrees
+ * with what the person is doing: this video, this schema, this mode, this copy
+ * of the video. A file that disagrees is refused with an error naming the
+ * file and the rule. Nothing is repaired or guessed.
+ */
+export function openSession(file: LabelFile, name: string, videoId: string, schema: Schema, by: Recorder): Session {
+  const refuse = (why: string): never => {
+    throw new LoadError(`${name}: ${why}`);
+  };
+  if (file.video_id !== videoId) refuse(`these labels are for video ${file.video_id}, not ${videoId}, the video you chose`);
+  if (file.games.length === 0) refuse(`the file has no ${schema.groupName}s`);
+  if (file.role === 'gold' && by.mode === 'youtube') {
+    refuse('this is a gold file, and gold labels are never edited on the YouTube player. Open a downloaded copy of the video instead.');
+  }
+  const classes = new Set(schema.classes.map((c) => c.id));
+  for (const g of file.games) {
+    const where = `${schema.groupName} ${g.game_number}`;
+    if ('mode' in g && !MODES.includes(g.mode as string)) refuse(`${where}: \`mode\` is ${JSON.stringify(g.mode)}; it must be "local" or "youtube"`);
+    if (file.role === 'gold' && g.mode === 'youtube') refuse(`${where} was labelled on the YouTube player, so the file cannot be gold`);
+    if ('labelled_by' in g && !(Array.isArray(g.labelled_by) && g.labelled_by.every((h) => typeof h === 'string' && h !== ''))) {
+      refuse(`${where}: \`labelled_by\` must be a list of handles`);
+    }
+    if (Array.isArray(g.labelled_by) && g.labelled_by.some((h) => String(h).includes('@'))) {
+      refuse(`${where}: \`labelled_by\` holds an email address. Label files are public: replace it with a handle before opening the file.`);
+    }
+    for (const seg of g.labels) {
+      if (!classes.has(seg.class)) refuse(`${where}: the class ${JSON.stringify(seg.class)} is not in the schema "${schema.project}". Is this the right schema?`);
+    }
+    for (const f of schema.groupFields) {
+      if (Object.hasOwn(g, f.id) && !f.values.some((v) => v.id === g[f.id])) refuse(`${where}: ${JSON.stringify(g[f.id])} is not a value of ${f.name} in the schema "${schema.project}"`);
+    }
+  }
+  if ('duration_sec' in file) {
+    const d = file.duration_sec;
+    if (!isNum(d)) refuse('`duration_sec` must be a number');
+    else if (Math.abs(d - by.duration) > DURATION_TOLERANCE) refuse(`it was labelled on a video ${d}s long, and this one is ${by.duration}s long. Is this the same video?`);
+  }
+  if ('fps' in file) {
+    const f = file.fps;
+    if (!isNum(f) || f <= 0) refuse('`fps` must be a number above 0');
+    else if (by.mode === 'local' && by.fpsFrom === 'video' && Math.abs(f - by.fps) > 0.01) refuse(`it was labelled at ${f} frames per second, and this copy of the video has ${by.fps}. Download the same copy it was labelled on.`);
+  }
+  if ('resolution' in file) {
+    const r = file.resolution;
+    if (!(Array.isArray(r) && r.length === 2 && r.every(isNum))) refuse('`resolution` must be [width, height]');
+    else if (by.resolution !== null && (r[0] !== by.resolution[0] || r[1] !== by.resolution[1])) {
+      refuse(`it was labelled on a ${r[0]}x${r[1]} copy of the video, and this copy is ${by.resolution[0]}x${by.resolution[1]}. Download the same copy it was labelled on.`);
+    }
+  }
+  // The file's own rate is the grid its times are on, so it is the one used.
+  const fps = isNum(file.fps) ? file.fps : by.fps;
+  return { ...startSession(file, { ...by, fps }), message: `Opened ${name}.` };
 }
 
 /** Run an edit on the current group's segments. A refused edit changes nothing but the message. */
-function apply(s: Session, edit: (segments: Segment[]) => Segment[], message: string, selectAt: number | null = null): Session {
+function apply(s: Session, edit: (segments: Segment[]) => Segment[], message: string, selectAt: number | null = null, times = true): Session {
   const group = currentGroup(s);
   let labels: Segment[];
   try {
@@ -87,7 +203,7 @@ function apply(s: Session, edit: (segments: Segment[]) => Segment[], message: st
   const games = s.file.games.map((g, i) => (i === s.game ? { ...g, labels } : g));
   // A pending class change names a segment by its place in the list, which an
   // edit may have moved: drop it, or the next class key could hit another segment.
-  return withGames(s, games, { selected, message, pending: s.pending?.kind === 'change' ? null : s.pending });
+  return withGames(s, games, { selected, message, pending: s.pending?.kind === 'change' ? null : s.pending }, times);
 }
 
 /** The segment an edit acts on: the selected one, else the one under the playhead. */
@@ -122,7 +238,7 @@ export function pressClass(s: Session, cls: string, now: number): Session {
     const old = currentGroup(s).labels[p.index];
     const cleared = { ...s, pending: null };
     if (!old) return say(cleared, 'That segment is gone');
-    return apply(cleared, (segments) => setClass(segments, p.index, cls), `Changed ${describe(old)} to ${cls}`, old.start_sec);
+    return apply(cleared, (segments) => setClass(segments, p.index, cls), `Changed ${describe(old)} to ${cls}`, old.start_sec, false);
   }
   if (p?.kind === 'mark') {
     // The mark is used up even if the edit is refused: a mark left behind
@@ -192,7 +308,7 @@ export function removeTarget(s: Session, now: number): Session {
   if ('message' in t) return say(s, t.message);
   const old = currentGroup(s).labels[t.index];
   if (!old) return say(s, 'That segment is gone');
-  return apply(s, (segments) => remove(segments, t.index), `Deleted ${describe(old)}`);
+  return apply(s, (segments) => remove(segments, t.index), `Deleted ${describe(old)}`, null, false);
 }
 
 /** Drop the open label, mark or pending change, and clear the selection. */
@@ -226,21 +342,23 @@ export function startNextGroup(s: Session, now: number, duration: number, fields
   const number = Math.max(...games.map((g) => g.game_number)) + 1;
   const end = Math.max(duration, now);
   const next = [...games.slice(0, -1), { ...last, end_sec: now }, newGroup(number, now, end, fields)];
-  return withGames(closed, next, { game: next.length - 1, pending: null, selected: null, message: `New ${name} ${number} started at ${t3(now)}.` });
+  return withGames(closed, next, { game: next.length - 1, pending: null, selected: null, message: `New ${name} ${number} started at ${t3(now)}.` }, false);
 }
 
 /** Set a once-per-group value (a schema's group field) on the current group. */
 export function setGroupField(s: Session, field: GroupField, value: string): Session {
   if (!field.values.some((v) => v.id === value)) return say(s, `${JSON.stringify(value)} is not a value of ${field.name}`);
+  const now = Object.hasOwn(currentGroup(s), field.id) ? currentGroup(s)[field.id] : field.default;
+  if (now === value) return say(s, `${field.name} is already ${value}`);
   const games = s.file.games.map((g, i) => (i === s.game ? { ...g, [field.id]: value } : g));
-  return withGames(s, games, { message: `${field.name} set to ${value}` });
+  return withGames(s, games, { message: `${field.name} set to ${value}` }, false);
 }
 
 export function undo(s: Session): Session {
   const last = s.undo[s.undo.length - 1];
   if (!last) return say(s, 'Nothing to undo');
   const rest = s.undo.slice(0, -1);
-  return { ...s, file: { ...s.file, games: last.games }, game: last.game, undo: rest, pending: null, selected: null, changes: s.changes + 1, message: `Undone (${rest.length} more change(s) can be undone)` };
+  return { ...s, file: last.file, game: last.game, undo: rest, pending: null, selected: null, changes: s.changes + 1, message: `Undone (${rest.length} more change(s) can be undone)` };
 }
 
 /** Index of the group covering a time: start <= t < end. The last group also takes its own end. */
