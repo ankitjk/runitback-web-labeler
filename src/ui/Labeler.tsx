@@ -17,6 +17,7 @@ import { knownQuality, lowQuality, qualityLabel, watchUrl } from '../core/youtub
 import { Markdown } from './Markdown';
 import { createLocalPlayer, createYouTubePlayer, type Player } from './players';
 import type { Start } from './Setup';
+import { download } from './download';
 import { browserStore } from './storage';
 import { drawStrip, timeAt, UNKNOWN_CLASS, type StripState } from './strip';
 
@@ -142,12 +143,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     const s = live.current.state;
     if (!s) return;
     const name = fileName(s.file);
-    const url = URL.createObjectURL(new Blob([fileText(s.file)], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    download(name, fileText(s.file));
     setInFile(s.file);
     setSaved(true);
     const open = s.pending?.kind === 'open' ? ` The open ${s.pending.cls} label is not in it: close it with E and save again.` : '';

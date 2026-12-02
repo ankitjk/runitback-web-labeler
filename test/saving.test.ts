@@ -2,7 +2,7 @@
 // opened, the handle, and the copy kept in the browser.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fileName, fileText, forget, keep, kept, keptAt, sameFile, type Store } from '../src/core/autosave';
+import { fileName, fileText, forget, keep, kept, keptAt, keptText, sameFile, type Store } from '../src/core/autosave';
 import { loadFile, LoadError, type LabelFile } from '../src/core/file';
 import { checkHandle, HandleError } from '../src/core/handle';
 import { loadSchema } from '../src/core/schema';
@@ -281,6 +281,30 @@ describe('the copy kept in the browser', () => {
     store.data.set(key!, 'not json');
     expect(() => kept(store, ID)).toThrow(/kept in this browser/);
     expect(store.data.size).toBe(1);
+  });
+
+  it('hands over the kept copy as a file without checking it, even one that can no longer be opened', () => {
+    const store = memory();
+    expect(keptText(store, ID)).toBeNull();
+    const file = loaded({ note: 'kept' });
+    file.games[0]!.labels[0]!.end_sec = 20.116666666666667;
+    keep(store, file, '2026-12-01T10:00:00.000Z', false);
+    const good = keptText(store, ID)!;
+    expect(good.name).toBe('abcDEF12345.json');
+    expect(good.text).toBe(fileText(file)); // the same text Save writes, the unrounded number included
+
+    // A copy that loadFile refuses (format 2) still comes out, as it is.
+    const [key] = [...store.data.keys()];
+    store.data.set(key!, JSON.stringify({ keptAt: 'x', file: { video_id: ID, format: 2, games: 'broken' } }));
+    expect(() => kept(store, ID)).toThrow(LoadError);
+    expect(JSON.parse(keptText(store, ID)!.text)).toEqual({ video_id: ID, format: 2, games: 'broken' });
+
+    // Text that is not JSON, or has no file in it, comes out untouched.
+    for (const raw of ['{"keptAt": "x", "file": {"video_id"', '{"keptAt": "x"}', '[1, 2]']) {
+      store.data.set(key!, raw);
+      expect(keptText(store, ID)).toEqual({ name: 'abcDEF12345.json', text: raw });
+    }
+    expect(store.data.size).toBe(1); // reading it changes nothing
   });
 
   it('writes a file that loads back equal, named after the video', () => {
