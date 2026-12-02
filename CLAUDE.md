@@ -167,7 +167,12 @@ for a confirmed false alarm.
 5. **After the owner says a pull request is merged:** pull `main`, check that
    git sees the branch as merged, then delete it locally and on GitHub. Never
    delete an unmerged branch without asking.
-6. **Pushing publishes.** The repo is public, so any image taken from a
+6. **Pushing publishes, and merging publishes the site.** Every push to
+   `main` (every merged pull request) is built and put on GitHub Pages by
+   the `deploy` workflow, once the owner has turned GitHub Pages on. It runs
+   the same steps as `tests` first (the two files repeat them: change both).
+   So what a pull request changes on the page is public soon after the owner
+   merges it. The repo is public, so any image taken from a
    video needs the owner's approval before a push, and binary files go in
    their own pull request, apart from code.
 7. **A copied or generated file has a check that the tests run.** The sync
@@ -187,8 +192,10 @@ kept in the browser, the handle, `mode`, `labelled_by`, and the refusals when
 a file is opened (gold on YouTube among them). The YouTube-mode checks exist: the
 low-quality warning, `youtube_quality`, stopping while the embedded player
 shows another video, and a frame rate supplied by the link (`fps=`). The
-checks before a file is sent exist ("Check file"). Still to do: the GitHub
-Pages deploy. Nothing in the page can mark a
+checks before a file is sent exist ("Check file"). The deploy workflow
+exists (`.github/workflows/deploy.yml`); it publishes only once the owner
+has turned GitHub Pages on, and the published page has not been tried yet.
+Nothing in the page can mark a
 file gold; when that is added, it must refuse while any game has
 `mode: "youtube"`. The page has no automated tests: it was checked by
 driving it in headless Chrome with a throwaway script. The README lists the modes and

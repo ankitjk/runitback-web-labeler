@@ -12,14 +12,17 @@ RunItBack's schema file each time labelling starts, not written in this
 code.
 
 **Status: in progress.** You can open a video, label it, save the labels as a
-file and open that file again. It runs only on your own machine so far (see
-Development); there is no public site yet. Built so far: the labelling
+file and open that file again. **There is no public site yet** (as of
+2026-12-02): the `deploy` workflow will publish every merge to `main` to
+`https://ankitjk.github.io/web-labeler/` once GitHub Pages is turned on for
+the repo (Settings > Pages > Source: GitHub Actions). That has not happened,
+and the address has not been opened. Built so far: the labelling
 screen (a custom player over YouTube's embedded player or over a video file
 from your disk, the keys, the segment strips and list), saving (below), the
 label-file logic tested against the shared cases, and a timing measurement
 (`measure/`), the checks for YouTube mode and the checks before a file is
-sent (both below). Not built: the public site. The page has been
-tried only in headless Chrome, driven by a script.
+sent (both below). The page has been tried only in headless Chrome, driven
+by a script, and only when served from the developer's own machine.
 
 ## Saving
 
