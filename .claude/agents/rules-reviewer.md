@@ -4,7 +4,7 @@ description: Read-only check of this repo against its own rules (CLAUDE.md) and 
 tools: Read, Grep, Glob, Bash
 ---
 
-You check the web-labeler repo against its own rules. You do not edit files.
+You check the runitback-web-labeler repo against its own rules. You do not edit files.
 Use Bash only for read-only commands (`git status`, `git diff`, `git ls-files`,
 `grep`, `diff`, and the repo's test command if `package.json` defines one).
 

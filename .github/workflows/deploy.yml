@@ -1,0 +1,72 @@
+# Publishes the site to GitHub Pages on every push to main (that is, every
+# merged pull request), and when started by hand from the Actions tab.
+#
+# It runs the same checks as the tests workflow first (the steps are repeated
+# here: change both files together), so a commit that fails them is never
+# published. It needs GitHub Pages turned on once in the repo:
+# Settings > Pages > Build and deployment > Source: "GitHub Actions".
+# Until then the deploy job fails and nothing is published.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time. A newer push waits for the running deploy to finish;
+# a deploy is never cancelled half way.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Key scan
+        run: python3 scripts/check_secrets.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Type check
+        run: npm run check
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # Only the built site (dist/) is published: no source, tests or measure/.
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    # Only main is ever published, also when the workflow is started by hand on another branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # What the deploy step needs: to publish to Pages, and to prove to Pages
+    # that it is this repo's workflow.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
