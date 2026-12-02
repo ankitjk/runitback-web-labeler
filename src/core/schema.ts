@@ -1,8 +1,8 @@
-// A schema tells the tool about one project: its classes, their keys, colours
+// A schema tells the tool what to label: the classes, their keys, colours
 // and definitions, what a group of labels is called, and any values set once
 // per group. The format is in test/label_format/README.md, under "Schemas".
 //
-// A schema is outside input, loaded from a URL the user chose. Everything in
+// A schema is outside input: RunItBack's by default, or one a link names. Everything in
 // it is checked here, and one that breaks a rule is refused with an error
 // naming the field. Its Markdown is not interpreted here; the page must
 // sanitise it where it is shown.

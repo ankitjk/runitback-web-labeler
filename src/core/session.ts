@@ -36,7 +36,7 @@ export interface Recorder {
   duration: number;
   /** The frame rate the times are stored at. Written to the file in local mode only: YouTube's player does not report it. */
   fps: number;
-  /** Where the rate came from: measured from the video, given by the project's link, chosen by the person, or none of these yet (a default nobody confirmed). */
+  /** Where the rate came from: measured from the video, given by the link, chosen by the person, or none of these yet (a default nobody confirmed). */
   fpsFrom: 'video' | 'project' | 'person' | 'unset';
   /** YouTube mode: the quality of the stream the player shows now, in YouTube's names. Null on a local file. */
   quality: string | null;
@@ -134,13 +134,13 @@ function withGames(s: Session, games: Game[], changes: Partial<Session>, times: 
 /** Use another frame rate. Only possible before the first change, so every time in a session is on one grid. */
 export function setFrameRate(s: Session, fps: number): Session {
   if (s.changes > 0 || 'fps' in s.file) return say(s, 'The frame rate cannot change once labelling has begun');
-  if (s.by.fpsFrom === 'project') return say(s, "The frame rate comes from the project's link and cannot be changed here");
+  if (s.by.fpsFrom === 'project') return say(s, "The frame rate comes from the link and cannot be changed here");
   return { ...s, by: { ...s.by, fps, fpsFrom: 'person' }, message: `Frame rate set to ${Math.round(fps * 1000) / 1000}.` };
 }
 
 /**
  * The frame rate to label at, from what is known: the rate measured from a
- * local file, and the rate the project's link gives. YouTube's player reports
+ * local file, and the rate the link gives. YouTube's player reports
  * no rate. When the two disagree the video is refused: it is not the copy the
  * project means.
  */
@@ -148,7 +148,7 @@ export function chooseRate(mode: Recorder['mode'], measured: number | null, proj
   const shown = (r: number) => Math.round(r * 1000) / 1000;
   if (mode === 'local' && measured !== null) {
     if (project !== null && Math.abs(project - measured) > 0.01) {
-      throw new LoadError(`This copy of the video has ${shown(measured)} frames per second, and the project's link says ${shown(project)}. Download the copy the project asks for.`);
+      throw new LoadError(`This copy of the video has ${shown(measured)} frames per second, and the link says ${shown(project)}. Download the copy the project asks for.`);
     }
     return { fps: measured, fpsFrom: 'video' };
   }
@@ -225,7 +225,7 @@ export function openSession(file: LabelFile, name: string, videoId: string, sche
     if (!isNum(f) || f <= 0) refuse('`fps` must be a number above 0');
     else if (Math.abs(f - by.fps) > 0.01) {
       if (by.fpsFrom === 'video') refuse(`it was labelled at ${f} frames per second, and this copy of the video has ${by.fps}. Download the same copy it was labelled on.`);
-      if (by.fpsFrom === 'project') refuse(`it was labelled at ${f} frames per second, and the project's link says ${by.fps}. One of the two is wrong: ask the project.`);
+      if (by.fpsFrom === 'project') refuse(`it was labelled at ${f} frames per second, and the link says ${by.fps}. One of the two is wrong: ask the project.`);
     }
   }
   if ('resolution' in file) {

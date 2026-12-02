@@ -1,12 +1,19 @@
 # web-labeler
 
-A general-purpose video labelling tool that runs in the browser, hosted on
-GitHub Pages from a public repo. A person watches a video and marks time
-segments with classes; the tool writes one JSON label file per video.
+RunItBack's labeller for Super Smash Bros. Ultimate sets. It runs in the
+browser, hosted on GitHub Pages from a public repo. A person watches a set and
+marks time segments with scene classes; the tool writes one JSON label file
+per video, which RunItBack imports as training data.
 
-Its first users label training data for RunItBack, but **the code knows
-nothing about Smash or RunItBack**. A schema file, loaded by URL, supplies the
-classes, their keys, colours, definitions, example images and per-group fields.
+**It is Smash-specific** (decided 2026-12-02; until then it was built as a
+general-purpose tool, and the commits up to pull request 8 follow that rule).
+The page may name RunItBack and Smash, and may have features only RunItBack
+needs. The general-purpose labeller is to be RunItBack's desktop tool
+(`tools/scene_labeler.py`), which is that repo's work, not this one's.
+
+What did not change: the classes, their keys, colours, definitions, example
+stills and the stages are **read from RunItBack's schema file each time
+labelling starts**, never written in this code.
 
 ## Fixed decisions
 
@@ -29,7 +36,12 @@ classes, their keys, colours, definitions, example images and per-group fields.
   cannot be edited in YouTube mode, and a file cannot be marked gold while any
   of its games has `mode: "youtube"`.
 - **The schema is loaded by URL** (decided 2026-11-30), not bundled. RunItBack's
-  schema and example stills stay in RunItBack's repo.
+  schema and example stills stay in RunItBack's repo. The page loads
+  RunItBack's schema by default (`SCHEMA_URL` in `src/core/project.ts`), so a
+  labeller never sees a schema address. A link may name another schema with
+  `?schema=`, which is how the page is tried against the test schema; the
+  first screen and the labelling screen then say the schema is not
+  RunItBack's.
 - **Stack** (decided 2026-11-30): Vite, TypeScript, Preact, tests with Vitest,
   deployed to GitHub Pages by a GitHub Action.
 
@@ -61,13 +73,15 @@ it is at `~/Projects/RunItBack`.
 
 ## Rules
 
-- **Nothing Smash-specific in the code.** No class id, group-field id or stage
-  name from RunItBack's schema appears in the source or the UI text. The
-  format's own field names (`games`, `game_number`, `labels`, `class`, `role`)
-  are allowed. What a group is called on screen comes from the schema's
-  `group_name`. Three places may name RunItBack things: the copied cases,
-  `measure/`, and docs. Tests of the page use a made-up schema kept in this
-  repo.
+- **No class or stage is written in the code.** The page may say "RunItBack",
+  "Smash" and "set", but no class id, group-field id or stage name from
+  RunItBack's schema appears in the source or the UI text: they come from the
+  schema, so a class added or renamed in RunItBack needs no change here. What
+  a group is called on screen comes from the schema's `group_name`. Code that
+  needs to know one class from another (none does yet) asks the owner first.
+  The copied cases, `measure/` and docs may name them. Tests use a made-up
+  schema kept in this repo, so they need no network and do not break when
+  RunItBack's classes change.
 - **The tool's own keys are reserved.** The command keys (play, mark, cut,
   save and so on) belong to the tool. A schema that assigns one of them to a
   class or group field is refused with an error naming the key.
@@ -83,8 +97,8 @@ it is at `~/Projects/RunItBack`.
   refusing gold in YouTube mode, keeping unknown fields, writing `mode` and
   `labelled_by`.
 - **The page talks to two outside places only:** YouTube (the embedded player)
-  and the host of the schema URL the user chose (the schema and its example
-  images). No analytics, no tracking, no fonts or scripts from other hosts.
+  and the host of the schema (`raw.githubusercontent.com` for RunItBack's
+  schema and its example images, or the host a link's `?schema=` names). No analytics, no tracking, no fonts or scripts from other hosts.
   Label files stay in the user's browser until the user saves them.
 - **Measure before claiming.** Every figure in a doc carries its conditions
   (date, browser, mode, video, method) and says what was not measured. When
@@ -127,7 +141,7 @@ for a confirmed false alarm.
 |---|---|
 | `src/core/` | Format logic: no browser code. `file.ts` loads and saves a label file, `segments.ts` holds the five edits, `time.ts` the stored times, `schema.ts` checks a schema, `keys.ts` lists the tool's own keys |
 | `test/` | The case runner, the copied cases, and a made-up schema for tests (`fixtures/schema.json`) |
-| `src/core/` (more) | `session.ts` is the editing behaviour: every key press is one function there, and it records `mode` and `labelled_by` on each game it changes and checks a file before opening it (`openSession`). `autosave.ts` is the copy kept in the browser and the text of a saved file, `handle.ts` checks a handle. `markdown.ts` reads a schema's Markdown into data, `youtube.ts` reads a YouTube address |
+| `src/core/` (more) | `project.ts` names the project and its schema address. `session.ts` is the editing behaviour: every key press is one function there, and it records `mode` and `labelled_by` on each game it changes and checks a file before opening it (`openSession`). `guard.ts` decides what to do when YouTube's player shows another video. `autosave.ts` is the copy kept in the browser and the text of a saved file, `handle.ts` checks a handle. `markdown.ts` reads a schema's Markdown into data, `youtube.ts` reads a YouTube address |
 | `src/ui/` | The page (Preact). `Setup.tsx` is the first screen, `Labeler.tsx` the labelling screen, `players.ts` the two video sources behind the tool's own controls, `storage.ts` the browser's storage, `strip.ts` draws the segment strips, `Markdown.tsx` shows a schema's Markdown as elements (never as HTML text) |
 | `measure/` | The timing measurement: a standalone page and a Python script, not part of the built site |
 | `scripts/` | The key scan, git hooks and the case sync script |

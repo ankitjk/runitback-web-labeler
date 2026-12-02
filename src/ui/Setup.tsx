@@ -1,9 +1,10 @@
-// The first screen: which schema, which video, who is labelling, which labels
+// The first screen: which video, who is labelling, which labels
 // to start from, and where the picture comes from.
 import { useMemo, useState } from 'preact/hooks';
 import { kept, sameFile, type Kept } from '../core/autosave';
 import { loadFile, type LabelFile } from '../core/file';
 import { checkHandle } from '../core/handle';
+import { PROJECT, schemaAddress } from '../core/project';
 import { loadSchema, type Schema } from '../core/schema';
 import { readRate } from '../core/time';
 import { videoId, watchUrl } from '../core/youtube';
@@ -20,24 +21,44 @@ export interface Labels {
 export interface Start {
   schema: Schema;
   schemaUrl: string;
+  /** True when the link named a schema that is not RunItBack's. */
+  otherSchema: boolean;
   source: Source;
   handle: string;
-  /** The video's frame rate, when the project's link gives it (`fps=` in the address). */
+  /** The video's frame rate, when the link gives it (`fps=` in the address). */
   fps: number | null;
   /** Null starts a new, empty label file. */
   labels: Labels | null;
 }
 
 const params = new URLSearchParams(location.search);
-// A project that hands out links can put the video's frame rate in them, since
+// RunItBack, which hands out the links, can put the video's frame rate in them, since
 // YouTube's player does not report it: ...&v=<video>&fps=60
 const fpsText = params.get('fps');
 const fpsGiven = fpsText === null ? null : readRate(fpsText);
+/** The schema address a link names (`?schema=`), made complete; null when it names none. */
+function schemaInLink(): string | null {
+  const text = params.get('schema')?.trim();
+  if (!text) return null;
+  try {
+    return new URL(text, location.href).href;
+  } catch {
+    return text;
+  }
+}
+// The page says when the link's schema is not RunItBack's, since the classes are then not RunItBack's.
+const otherSchema = (() => {
+  try {
+    const { address, overridden } = schemaAddress(schemaInLink());
+    return overridden ? address : '';
+  } catch {
+    return params.get('schema') ?? '';
+  }
+})();
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const count = (file: LabelFile) => file.games.reduce((n, g) => n + g.labels.length, 0);
 
 export function Setup({ onStart, notice }: { onStart: (start: Start) => void; notice: string }) {
-  const [schemaUrl, setSchemaUrl] = useState(params.get('schema') ?? remembered('web-labeler:schema'));
   const [video, setVideo] = useState(params.get('v') ?? '');
   const [handle, setHandle] = useState(remembered('web-labeler:handle'));
   const [opened, setOpened] = useState<Labels | null>(null);
@@ -81,8 +102,7 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
   async function start(pick: (id: string) => Source) {
     setError('');
     if (!id) return setError('Paste the address of the YouTube video first, for example https://www.youtube.com/watch?v=…');
-    if (fpsText !== null && fpsGiven === null) return setError(`The link's frame rate, fps=${fpsText}, is not a frame rate. Ask the project for a correct link, or remove it from the address.`);
-    if (!schemaUrl.trim()) return setError('Enter the address of the schema file. The project you are labelling for gives you this.');
+    if (fpsText !== null && fpsGiven === null) return setError(`The link's frame rate, fps=${fpsText}, is not a frame rate. Ask RunItBack for a correct link, or remove it from the address.`);
     let name: string;
     try {
       name = checkHandle(handle);
@@ -109,20 +129,18 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
     }
     setBusy(true);
     try {
-      const address = new URL(schemaUrl.trim(), location.href).href;
-      if (!/^https?:\/\//i.test(address)) throw new Error('The schema address must start with http:// or https://');
+      const { address, overridden } = schemaAddress(schemaInLink());
       let data: unknown;
       try {
         const response = await fetch(address);
         if (!response.ok) throw new Error(`the server answered ${response.status}`);
         data = await response.json();
       } catch (e) {
-        throw new Error(`Could not load the schema from ${address}: ${message(e)}`);
+        throw new Error(`Could not load the list of classes from ${address}: ${message(e)}. Check your connection and try again.`);
       }
       const schema = loadSchema(data, address);
-      remember('web-labeler:schema', schemaUrl.trim());
       remember('web-labeler:handle', name);
-      onStart({ schema, schemaUrl: address, source: pick(id), handle: name, fps: fpsGiven, labels });
+      onStart({ schema, schemaUrl: address, otherSchema: overridden, source: pick(id), handle: name, fps: fpsGiven, labels });
     } catch (e) {
       setError(message(e));
     } finally {
@@ -134,14 +152,12 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
 
   return (
     <main class="setup">
-      <h1>web-labeler</h1>
-      <p>Label a video by marking time segments with classes. The video is never uploaded: it plays from YouTube, or from a file on your own disk.</p>
-
-      <label>
-        Schema address
-        <input type="url" value={schemaUrl} onInput={(e) => setSchemaUrl(e.currentTarget.value)} placeholder="https://…/schema.json" />
-        <small>The project you are labelling for gives you this. It lists the classes and their keys.</small>
-      </label>
+      <h1>{PROJECT} labeller</h1>
+      <p>
+        Label a Super Smash Bros. Ultimate set for {PROJECT}: mark what is happening on screen, game by game.
+        The video is never uploaded: it plays from YouTube, or from a file on your own disk.
+      </p>
+      {otherSchema && <p class="error" role="note">This link uses a schema that is not {PROJECT}'s: {otherSchema}. Labels made with it may not be accepted by {PROJECT}.</p>}
 
       <label>
         YouTube video

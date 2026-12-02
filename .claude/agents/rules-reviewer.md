@@ -15,14 +15,16 @@ skip their checks and say which were skipped.
 
 ## Checks
 
-1. **Nothing Smash-specific in the code.** Read the class ids, group-field ids
-   and value ids from `~/Projects/RunItBack/label_format/schemas/runitback.json`
-   (or from this repo's copy of the cases if RunItBack is absent) and grep the
-   source for each, and for "smash" and "runitback" in any letter case. A hit
-   in source code, UI text or a default value is a finding. Hits inside the
-   copied cases, `measure/`, tests that load a case, and docs are allowed.
-   Ordinary words that happen to be ids (such as "unknown") are findings only
-   where the code uses them as that id. Also check that a schema assigning one
+1. **No class or stage is written in the code.** The tool is Smash-specific
+   since 2026-12-02, so "RunItBack", "Smash" and "set" in the source and UI
+   text are allowed. Read the class ids, group-field ids and value ids from
+   `~/Projects/RunItBack/label_format/schemas/runitback.json` (or from this
+   repo's copy of the cases if RunItBack is absent) and grep the source for
+   each. A hit in source code, UI text or a default value is a finding. Hits
+   inside the copied cases, `measure/`, tests that load a case, and docs are
+   allowed. Ordinary words that happen to be ids (such as "unknown") are
+   findings only where the code uses them as that id. Check that the tests
+   use the made-up schema, not RunItBack's. Also check that a schema assigning one
    of the tool's own command keys is refused, and that schema Markdown and
    image paths are sanitised before they are shown.
 2. **RunItBack is never written to.** No script or code path writes under
@@ -48,8 +50,8 @@ skip their checks and say which were skipped.
 9. **Who labelled.** Each game the tool edits gets `mode` and `labelled_by`
    (a list of handles, in order of first edit, no repeats). Nothing asks for,
    stores or writes an email address or a real name.
-10. **Outside requests.** The page contacts only YouTube and the schema URL
-    the user chose. Grep for `fetch(`, `XMLHttpRequest`, `<script src`, `<link
+10. **Outside requests.** The page contacts only YouTube and the host of the
+    schema (RunItBack's by default, or the one a link's `?schema=` names). Grep for `fetch(`, `XMLHttpRequest`, `<script src`, `<link
     href`, font and analytics hosts. Anything else is a finding.
 11. **Nothing that must not be committed is tracked.** `git ls-files` shows no
     video, extracted frame, screen capture, `.env` or credential.
