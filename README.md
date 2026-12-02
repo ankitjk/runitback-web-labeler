@@ -10,8 +10,7 @@ Development); there is no public site yet. Built so far: the labelling
 screen (a custom player over YouTube's embedded player or over a video file
 from your disk, the keys, the segment strips and list), saving (below), the
 label-file logic tested against the shared cases, and a timing measurement
-(`measure/`). Not built: the remaining checks specific to YouTube mode (a
-warning for a low-quality stream, recording `youtube_quality`), the checks
+(`measure/`), and the checks for YouTube mode (below). Not built: the checks
 before a file is sent to a project, and the public site. The page has been
 tried only in headless Chrome, driven by a script.
 
@@ -35,7 +34,8 @@ tried only in headless Chrome, driven by a script.
   than a second from this video's. On a local file it is also refused when
   it states a different picture size, or a different frame rate than the one
   measured from your copy. The YouTube player reports neither, so on YouTube
-  these two are not checked.
+  the size is not checked, and the frame rate only when the project's link
+  gives one.
 - On a local file, when the browser cannot measure the frame rate, you must
   choose it before the first label. On YouTube it is a setting you choose,
   shown with a warning, and it is not written into the file.
@@ -49,6 +49,34 @@ tried only in headless Chrome, driven by a script.
   [RunItBack](https://github.com/ankitjk/RunItBack/tree/main/label_format)
   together with test cases every tool must pass.
 - Built with Vite, TypeScript and Preact, hosted on GitHub Pages.
+
+## YouTube mode
+
+- **Low-quality streams.** YouTube chooses the stream, and the page cannot.
+  When the player reports a stream below 720p, the page shows a warning, and
+  at 50 to 60 frames per second the arrow keys move two frames at a time
+  and marks land on every second frame (see the second run under "Timing
+  measurement"; only a 360p stream was measured).
+- **`youtube_quality`.** Each group in which you make or move a time on
+  YouTube records the lowest quality the player reported since your previous
+  change, up to that edit. The page reads the quality about 60 times a
+  second while it is open.
+- **Another video.** The embedded player can move to another video by itself
+  (its "More videos" panel). The page checks which video the player reports.
+  If it is not yours, or the player does not say, every key, control and
+  change is refused, your video is asked for again, and labelling goes on
+  only once the player reports your video paused on the frame you were on.
+  An open label or mark is dropped, and the page says so. The page cannot
+  stop the click itself. Tried once, in headless Chrome 158 on 2026-12-01,
+  by telling the player from a script to load another video; a real click on
+  the "More videos" panel has not been tried.
+- **Frame rate.** YouTube's player does not report it. A project can put it
+  in the link it hands out: `?schema=…&v=<video>&fps=60`. It is then fixed.
+  Only common rates are taken (24, 25, 30, 50, 60, 120 and the 23.976,
+  29.97 and 59.94 family); anything else is refused.
+  Without it, it is a setting that starts at 60 with a warning. On a local
+  file the rate is measured, and a copy that disagrees with the link's rate
+  is refused.
 
 ## Timing measurement
 
@@ -73,7 +101,17 @@ time of the frame shown; one frame is 16.7 ms.
 | Playing at 0.5x | 60 | median 15 ms behind; from 24 ms to 1 ms behind |
 | Playing at 0.25x | 60 | median 8 ms behind; from 18 ms behind to 2 ms ahead |
 
-Not measured: other browsers, other videos, lower-quality streams, and a
+A second run, 2026-12-01 06:00 UTC: headless Chrome 158 on macOS, the same
+video, a 400x225 player, the stream reported as `medium` (360p) throughout.
+445 samples, 83 dropped because several frames of the local copy matched
+equally well. Of the 190 kept samples taken while paused (65 after a seek,
+125 after a step), every one showed an even-numbered frame of the 60 fps
+video. A step of 1/60 s advanced the picture by 0 frames (15 times) or 2
+frames (12 times); steps of 1/30 s always advanced it 2 frames (37 of 37).
+So that stream showed 30 pictures a second. This is the only measurement
+behind the two-frame steps on low-quality streams.
+
+Not measured: other browsers, other videos, streams at 480p and 720p, and a
 local file in a normal (non-headless) browser.
 
 To run the measurement yourself you need Python, [uv](https://docs.astral.sh/uv/) and a

@@ -7,6 +7,8 @@
 //
 // Both are driven by frame number, so the keys behave the same in each.
 
+import { COMMON_RATES } from '../core/time';
+
 export interface Player {
   kind: 'youtube' | 'local';
   /** Length of the video in seconds, as the player reports it. */
@@ -20,12 +22,35 @@ export interface Player {
   play(): void;
   pause(): void;
   playing(): boolean;
+  /** Playing, paused, or anything else (not started, loading, ended). */
+  state(): 'playing' | 'paused' | 'other';
   setRate(rate: number): void;
   /** What the player says about the stream it is showing (YouTube: "hd1080", "medium", ...; local: width x height). */
   quality(): string;
   /** [width, height] of the video in pixels, or null when the player does not report it (YouTube). */
   resolution(): [number, number] | null;
+  /**
+   * YouTube: the id of the video the player is showing now. The embedded
+   * player can move to another video by itself (its "More videos" panel, the
+   * suggestions at the end). Null when it does not say, and on a local file.
+   */
+  showing(): string | null;
+  /**
+   * YouTube: start loading the video being labelled again, playing from the
+   * given time. The caller waits until the player reports that video at that
+   * time, then pauses it: just after loading, the player reports time 0.
+   */
+  restore(seconds: number): void;
   destroy(): void;
+}
+
+/** The video id in the address the player gives for what it is showing. */
+function shownId(address: string): string | null {
+  try {
+    return new URL(address).searchParams.get('v');
+  } catch {
+    return null;
+  }
 }
 
 const clampFrame = (n: number, fps: number, duration: number) => Math.max(0, Math.min(n, Math.max(0, Math.ceil(duration * fps) - 1)));
@@ -37,6 +62,8 @@ interface YTPlayer {
   getDuration(): number;
   getPlayerState(): number;
   getPlaybackQuality(): string;
+  getVideoUrl(): string;
+  loadVideoById(options: { videoId: string; startSeconds: number }): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   playVideo(): void;
   pauseVideo(): void;
@@ -118,9 +145,18 @@ export async function createYouTubePlayer(container: HTMLElement, id: string): P
     play: () => yt.playVideo(),
     pause: () => yt.pauseVideo(),
     playing: () => yt.getPlayerState() === 1 || yt.getPlayerState() === 3,
+    state: () => (yt.getPlayerState() === 1 ? 'playing' : yt.getPlayerState() === 2 ? 'paused' : 'other'),
     setRate: (rate) => yt.setPlaybackRate(rate),
     quality: () => yt.getPlaybackQuality() ?? '',
     resolution: () => null,
+    showing: () => {
+      try {
+        return shownId(yt.getVideoUrl());
+      } catch {
+        return null;
+      }
+    },
+    restore: (seconds) => yt.loadVideoById({ videoId: id, startSeconds: Math.max(0, seconds) }),
     destroy: () => {
       window.clearInterval(refocus);
       yt.destroy();
@@ -130,7 +166,6 @@ export async function createYouTubePlayer(container: HTMLElement, id: string): P
 
 // ---- A local file ---------------------------------------------------------------
 
-const COMMON_RATES = [24000 / 1001, 24, 25, 30000 / 1001, 30, 50, 60000 / 1001, 60, 120];
 
 /**
  * The frame rate, from the times of frames presented one after another.
@@ -221,11 +256,14 @@ export async function createLocalPlayer(container: HTMLElement, file: Blob | str
       play: () => void video.play(),
       pause: () => video.pause(),
       playing: () => !video.paused && !video.ended,
+      state: () => (video.ended ? 'other' : video.paused ? 'paused' : 'playing'),
       setRate: (rate) => {
         video.playbackRate = rate;
       },
       quality: () => `${video.videoWidth}x${video.videoHeight}`,
       resolution: () => [video.videoWidth, video.videoHeight],
+      showing: () => null,
+      restore: () => {},
       destroy: () => {
         alive = false;
         video.pause();

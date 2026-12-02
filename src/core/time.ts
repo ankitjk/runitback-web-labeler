@@ -35,3 +35,28 @@ export function frameTime(frame: number, fps: number): number {
 export function frameAt(seconds: number, fps: number): number {
   return Math.round(seconds * fps);
 }
+
+/** Frame rates videos commonly have. */
+export const COMMON_RATES = [24000 / 1001, 24, 25, 30000 / 1001, 30, 50, 60000 / 1001, 60, 120];
+
+/**
+ * A frame rate written as text ("60", "59.94"), as a project's link gives it.
+ * A value within 0.01 of a common rate is that rate, so "59.94" is 60000/1001.
+ * Null for anything else: the person cannot correct a link's rate on the
+ * page, and YouTube's player cannot contradict it, so only rates videos
+ * really have are taken.
+ */
+export function readRate(text: string): number | null {
+  if (!/^\d+(\.\d+)?$/.test(text.trim())) return null;
+  const rate = Number(text);
+  return COMMON_RATES.find((c) => Math.abs(c - rate) <= 0.01) ?? null;
+}
+
+/**
+ * The frame to stand on when the stream shows only every `stride`-th frame of
+ * the grid (a 30 fps stream of a 60 fps video shows every second one): the
+ * frame whose picture is on screen.
+ */
+export function snapFrame(frame: number, stride: number): number {
+  return stride > 1 ? frame - (frame % stride) : frame;
+}

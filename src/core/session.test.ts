@@ -7,7 +7,7 @@ import {
 } from './session';
 
 const course: GroupField = { id: 'course', name: 'Course', key: 'T', default: 'unknown', values: [{ id: 'unknown', name: 'Unknown' }, { id: 'main', name: 'Main' }] };
-const by: Recorder = { handle: 'tester', mode: 'local', duration: 100, fps: 60, fpsFrom: 'video', resolution: [1920, 1080] };
+const by: Recorder = { handle: 'tester', mode: 'local', duration: 100, fps: 60, fpsFrom: 'video', quality: null, qualitySeen: null, resolution: [1920, 1080] };
 const fresh = (): Session => startSession(newFile('abcDEF12345', 'https://www.youtube.com/watch?v=abcDEF12345', 100, [course]), by);
 const labels = (s: Session) => currentGroup(s).labels.map((x) => [x.start_sec, x.end_sec, x.class]);
 

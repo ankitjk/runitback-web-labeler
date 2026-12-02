@@ -14,8 +14,8 @@ import {
 const schema = loadSchema(JSON.parse(readFileSync(new URL('./fixtures/schema.json', import.meta.url), 'utf8')), 'schema.json');
 const ID = 'abcDEF12345';
 const URL_ = `https://www.youtube.com/watch?v=${ID}`;
-const local: Recorder = { handle: 'ada', mode: 'local', duration: 100, fps: 60, fpsFrom: 'video', resolution: [1920, 1080] };
-const youtube: Recorder = { handle: 'ada', mode: 'youtube', duration: 100.4, fps: 60, fpsFrom: 'unset', resolution: null };
+const local: Recorder = { handle: 'ada', mode: 'local', duration: 100, fps: 60, fpsFrom: 'video', quality: null, qualitySeen: null, resolution: [1920, 1080] };
+const youtube: Recorder = { handle: 'ada', mode: 'youtube', duration: 100.4, fps: 60, fpsFrom: 'unset', quality: 'hd1080', qualitySeen: 'hd1080', resolution: null };
 const fresh = (by: Recorder): Session => startSession(newFile(ID, URL_, by.duration, schema.groupFields), by);
 const span = (s: Session, cls: string, from: number, to: number) => close(pressClass(s, cls, from), to);
 
