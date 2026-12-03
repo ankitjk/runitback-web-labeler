@@ -39,7 +39,10 @@ no log of who sent what beyond the files in the repo.
 | Discord id | Yes, privately: in the path and commit message of each file sent to the private repo (the one place the id and the handle appear together), and inside the pass in the person's own browser |
 | Handle (the code) | Yes: in the label files, which are public once RunItBack imports them |
 
-**Status (2026-12-03): deployed, and not yet used by a person.** It runs at
+**Status (2026-12-03): deployed, and not yet used by a person.** The deployed
+program is the code as of the first deployment; a later change here takes
+effect only at the next `npx wrangler deploy`, and one is waiting (the
+wording of the refusal for someone who is not in the server). It runs at
 `https://runitback-labels.runitback.workers.dev`, and `RECEIVER_URL` in
 `src/core/project.ts` points the page at it. The tests
 (`test/receiver.test.ts`) and a headless-Chrome trial play Discord and GitHub

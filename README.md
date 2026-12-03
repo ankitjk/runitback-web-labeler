@@ -147,8 +147,11 @@ Discord are right.
   or continue a video either, except a gold file, because the page asks the
   receiving program first; they can still download. The receiving program runs on
   Cloudflare's free allowance, which is limited per day.
-- **A person who is not in the Discord server** is told so and cannot go on.
-  The page does not say how to join.
+- **A person who is not in the Discord server** is told they need to be a
+  member and cannot go on. The server is invite-only, and the page does not
+  say how to get an invite. (The refusal's wording in this repo takes effect
+  when the receiving program is next deployed; until then the deployed one
+  still ends "Join the server, then sign in again".)
 
 - **Sign in with Discord first.** The first screen starts with one button. Only a member of RunItBack's Discord server can sign in or send
   labels (the receiving program checks; the page alone could be worked

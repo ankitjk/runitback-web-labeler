@@ -203,7 +203,7 @@ describe('the receiving program', () => {
     });
 
     it.each([
-      ['someone who is not in the server', { '/users/@me/guilds/777/member': () => new Response('{"code":10004}', { status: 404 }) }, 403, /members of the project/],
+      ['someone who is not in the server', { '/users/@me/guilds/777/member': () => new Response('{"code":10004}', { status: 404 }) }, 403, /need to be a member of the project's Discord server/],
       ['a code Discord does not accept', { '/oauth2/token': () => new Response('{"error":"invalid_grant"}', { status: 400 }) }, 401, /did not accept the sign-in/],
       ['an answer from Discord with no user in it', { '/users/@me': () => new Response('{}', { status: 200 }) }, 502, /did not say who you are/],
       ['Discord being busy', { '/users/@me/guilds/777/member': () => new Response('{}', { status: 429 }) }, 503, /busy/],

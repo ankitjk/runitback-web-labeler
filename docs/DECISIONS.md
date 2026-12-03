@@ -11,6 +11,11 @@ rest can be checked against the README and the git history.
 
 ## 2026-12-03
 
+- **The Discord server is invite-only, and a labeller is told only that they
+  must be a member.** The owner held off publishing a contact name on the
+  page. Claude suggested another way to gate it, an open server with a
+  "labeller" role that the receiving program checks; it was not decided and
+  is not built.
 - **Sign-in is on.** The owner deployed the receiving program and gave its
   address to be set in the page. It was switched on before a real sign-in
   had been tried. That order is Claude's recommendation: nobody else was
