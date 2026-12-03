@@ -84,6 +84,8 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const live = useRef({ state, player, fps, choosing, stride, checking, sending, guide, panel });
   live.current = { state, player, fps, choosing, stride, checking, sending, guide, panel };
 
+  // Whether this page can send the labels to the project: it has a sign-in, and the schema is the project's own.
+  const canSend = !!start.pass && !start.otherSchema;
   const colors = useMemo(() => new Map(schema.classes.map((c) => [c.id, c.color])), [schema]);
   const colorOf = (cls: string) => colors.get(cls) ?? UNKNOWN_CLASS;
   const group = schema.groupName;
@@ -223,7 +225,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     live.current.sending = { step: 'sending' };
     const name = fileName(s.file);
     setSending({ step: 'sending' });
-    const out = await send(name, fileText(s.file), start.pass); // exactly what "Save file" would write
+    const out = await send(name, fileText(s.file), start.pass); // exactly what "Download current labels" would write
     setSending(out.ok ? { step: 'received', at: out.receivedAt, labels: out.labels, games: out.games } : { step: 'refused', error: out.error, problems: out.problems });
     if (out.ok) setState((x) => (x ? { ...x, message: `${PROJECT} received ${name}: ${out.labels} label(s).` } : x));
   };
@@ -498,7 +500,8 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         <img class="mark" src="./icon-192.png" alt="" width="22" height="22" title={TOOL} />
         <strong>{schema.project}</strong>
         {start.otherSchema && <span class="error" title={schemaUrl}>Not {PROJECT}'s schema</span>}
-        <span>{source.id}</span>
+        {/* The video by its title once the player has given one; its id means nothing to a labeller. */}
+        <span class="what" title={`Video ${source.id}`}>{title || source.id}</span>
         <span>{source.kind === 'youtube' ? `YouTube player${knownQuality(state?.by.quality) ? ` · ${qualityLabel(state?.by.quality ?? '')}` : ''}` : `Local file${player ? ` · ${player.quality()}` : ''}`}</span>
         <button class="help" onClick={() => { player?.pause(); setGuide(true); }} title="What to do, and which keys do it">How to label</button>
         <span class="grow" />
@@ -509,8 +512,9 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         <button class={sent.problems.length ? 'bad' : ''} onClick={() => setChecking(true)} disabled={!state} title={`What ${PROJECT} would refuse in this file`}>
           Check file{sent.problems.length ? ` (${sent.problems.length})` : ''}
         </button>
-        <button class="primary" onClick={save} disabled={!state} title={`Ctrl+S. Downloads ${source.id}.json`}>Save file</button>
-        {start.pass && !start.otherSchema && <button onClick={() => setSending({ step: 'ask' })} disabled={!state} title={`Send these labels to ${PROJECT} when the video is finished`}>Complete</button>}
+        {/* The highlighted button is the way to finish: sending, where this page can send. */}
+        <button class={canSend ? '' : 'primary'} onClick={save} disabled={!state} title={`Ctrl+S. Downloads the labels as they are now, as ${source.id}.json`}>Download current labels</button>
+        {canSend && <button class="primary" onClick={() => setSending({ step: 'ask' })} disabled={!state} title={`Send these labels to ${PROJECT} when the video is finished`}>Complete</button>}
         <button onClick={leave}>Close video</button>
       </header>
 
@@ -651,7 +655,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         </section>
       </div>
 
-      {guide && <Guide schema={schema} canSend={!!start.pass && !start.otherSchema} onClose={closeGuide} />}
+      {guide && <Guide schema={schema} canSend={canSend} onClose={closeGuide} />}
 
       {/* An explanation opens over the page, large enough to read and to see its pictures. */}
       {panel && !guide && (
@@ -687,7 +691,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
               ? <>
                   <p>{PROJECT} would refuse these labels as they are now, so they are not sent:</p>
                   <ul>{sent.problems.map((p) => <li>{p.message} <small>({p.code})</small></li>)}</ul>
-                  {mustSet && <p>To set what is not set: close this, go to that {group}, and use the panel at the top right. Your work is kept meanwhile, and "Save file" still works.</p>}
+                  {mustSet && <p>To set what is not set: close this, go to that {group}, and use the panel at the top right. Your work is kept meanwhile, and "Download current labels" still works.</p>}
                 </>
               : <>
                   {unfinished.length === 0 ? <p class="fine">Every {group} is labelled from start to end.</p>

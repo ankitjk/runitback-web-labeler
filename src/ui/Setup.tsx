@@ -278,7 +278,7 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
         throw new Error(`Could not load the list of videos that are already done: ${message(e)}. Without it this video cannot be checked, so labelling does not start. Check your connection and try again.`);
       }
       // Labels already made for it are not lost: they stay in the browser and can be saved.
-      const keptNote = labels?.fromKept ? ' The labels you made for it are still kept in this browser: "Download labels" in the list saves them as a file.' : '';
+      const keptNote = labels?.fromKept ? ' The labels you made for it are still kept in this browser: "Download current labels" in the list saves them as a file.' : '';
       const gold = labels?.file.role === 'gold'; // gold is made on these videos on purpose
       const reasons = blockedReasons(list, source.id, gold);
       if (reasons.length > 0) throw new Error(`This video is not to be labelled. ${reasons.join(' ')} Pick another video.${keptNote}`);
@@ -418,7 +418,7 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
                   {c.kept
                     ? <small>
                         {count(c.kept.file)} label(s), last changed {when(c.kept)}{c.kept.inAFile ? '' : '. Not saved to a file yet'}.{' '}
-                        <button type="button" class="link" disabled={busy} onClick={() => downloadKept(c.id)} title={`Saves these labels as ${c.id}.json, as they are, without opening the video`}>Download labels</button>
+                        <button type="button" class="link" disabled={busy} onClick={() => downloadKept(c.id)} title={`Saves these labels as ${c.id}.json, as they are, without opening the video`}>Download current labels</button>
                       </small>
                     : <small class="error">{c.error}</small>}
                 </div>
