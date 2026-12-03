@@ -12,17 +12,18 @@ RunItBack's schema file each time labelling starts, not written in this
 code.
 
 **Status: in progress.** You can open a video, label it, save the labels as a
-file and open that file again. **There is no public site yet** (as of
-2026-12-02): the `deploy` workflow will publish every merge to `main` to
-`https://ankitjk.github.io/runitback-web-labeler/` once GitHub Pages is turned on for
-the repo (Settings > Pages > Source: GitHub Actions). That has not happened,
-and the address has not been opened. Built so far: the labelling
+file and open that file again. **The site is public** at
+<https://ankitjk.github.io/runitback-web-labeler/> (since 2026-12-02): the
+`deploy` workflow publishes every merge to `main` there. Built so far: the labelling
 screen (a custom player over YouTube's embedded player or over a video file
 from your disk, the keys, the segment strips and list), saving (below), the
 label-file logic tested against the shared cases, and a timing measurement
 (`measure/`), the checks for YouTube mode and the checks before a file is
 sent (both below). The page has been tried only in headless Chrome, driven
-by a script, and only when served from the developer's own machine.
+by a script. The public address was tried that way once (2026-12-02, headless Chrome 158
+on macOS, with a video file from disk): it loaded RunItBack's classes and example images and
+contacted only its own host and `raw.githubusercontent.com`. YouTube mode has
+not been tried at the public address, and nobody has labelled a video there.
 
 ## Saving
 
@@ -65,7 +66,7 @@ by a script, and only when served from the developer's own machine.
 - The label file follows "label format 1", defined in
   [RunItBack](https://github.com/ankitjk/RunItBack/tree/main/label_format)
   together with test cases every tool must pass.
-- Built with Vite, TypeScript and Preact, to be hosted on GitHub Pages.
+- Built with Vite, TypeScript and Preact, hosted on GitHub Pages.
 
 ## Before a file is sent
 
@@ -172,7 +173,8 @@ npm test         # tests, including the shared label-format cases
 npm run build    # build the site into dist/
 ```
 
-To try the page, start `npm run dev` and open the address it prints. When
+To try the page, open <https://ankitjk.github.io/runitback-web-labeler/>, or
+start `npm run dev` and open the address it prints. When
 you start labelling it loads RunItBack's schema from
 `https://raw.githubusercontent.com/ankitjk/RunItBack/main/label_format/schemas/runitback.json`
 (tried once, on the built page in headless Chrome 158, 2026-12-02: the

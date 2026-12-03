@@ -61,7 +61,7 @@ const count = (file: LabelFile) => file.games.reduce((n, g) => n + g.labels.leng
 
 export function Setup({ onStart, notice }: { onStart: (start: Start) => void; notice: string }) {
   const [video, setVideo] = useState(params.get('v') ?? '');
-  const [handle, setHandle] = useState(remembered('web-labeler:handle'));
+  const [handle, setHandle] = useState(remembered('runitback-web-labeler:handle'));
   const [opened, setOpened] = useState<Labels | null>(null);
   const [from, setFrom] = useState<'kept' | 'file' | 'new' | null>(null); // null: not chosen yet
   const [error, setError] = useState(notice);
@@ -149,7 +149,7 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
         throw new Error(`Could not load the list of classes from ${address}: ${message(e)}. Check your connection and try again.`);
       }
       const schema = loadSchema(data, address);
-      remember('web-labeler:handle', name);
+      remember('runitback-web-labeler:handle', name);
       onStart({ schema, schemaUrl: address, otherSchema: overridden, source: pick(id), handle: name, fps: fpsGiven, labels });
     } catch (e) {
       setError(message(e));

@@ -5,10 +5,10 @@ browser, hosted on GitHub Pages from a public repo. A person watches a set and
 marks time segments with scene classes; the tool writes one JSON label file
 per video, which RunItBack imports as training data.
 
-The repo was named `web-labeler` until 2026-12-02. Two things keep the old
-name on purpose: the keys of the browser's storage (`web-labeler:…`), so a
-copy kept before the rename is still found, and the owner's folder for this
-repo.
+The repo was named `web-labeler` until 2026-12-02, and the owner's folder
+for it still is. The keys of the browser's storage start with
+`runitback-web-labeler:`. The store is shared by every site on
+`ankitjk.github.io`, so the prefix is what keeps this site's items apart.
 
 **It is Smash-specific** (decided 2026-12-02; until then it was built as a
 general-purpose tool, and the commits up to pull request 8 follow that rule).
@@ -174,7 +174,8 @@ for a confirmed false alarm.
    delete an unmerged branch without asking.
 6. **Pushing publishes, and merging publishes the site.** Every push to
    `main` (every merged pull request) is built and put on GitHub Pages by
-   the `deploy` workflow, once the owner has turned GitHub Pages on. It runs
+   the `deploy` workflow, at `https://ankitjk.github.io/runitback-web-labeler/`
+   (GitHub Pages was turned on 2026-12-02). It runs
    the same steps as `tests` first (the two files repeat them: change both).
    So what a pull request changes on the page is public soon after the owner
    merges it. The repo is public, so any image taken from a
@@ -198,8 +199,10 @@ a file is opened (gold on YouTube among them). The YouTube-mode checks exist: th
 low-quality warning, `youtube_quality`, stopping while the embedded player
 shows another video, and a frame rate supplied by the link (`fps=`). The
 checks before a file is sent exist ("Check file"). The deploy workflow
-exists (`.github/workflows/deploy.yml`); it publishes only once the owner
-has turned GitHub Pages on, and the published page has not been tried yet.
+exists (`.github/workflows/deploy.yml`) and the site is public. The
+published page was tried once (2026-12-02, headless Chrome 158, a local
+video file; conditions in the README's status paragraph);
+YouTube mode has not been tried there.
 Nothing in the page can mark a
 file gold; when that is added, it must refuse while any game has
 `mode: "youtube"`. The page has no automated tests: it was checked by
