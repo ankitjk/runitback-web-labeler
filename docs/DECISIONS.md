@@ -11,6 +11,13 @@ rest can be checked against the README and the git history.
 
 ## 2026-12-03
 
+- **Characters are to be recorded as player 1's and player 2's, as a record
+  of coverage only.** The owner does not plan to use them except to see which
+  characters have labelled games, so as to choose what to label next.
+  Doubles sets do not count. Passed on to RunItBack, which owns the schema.
+- **The guide asks labellers to reach out on Discord** with questions or
+  feedback, in the owner's words. It gives no username: the owner is still
+  holding off on publishing one.
 - **The characters of each game are to be recorded.** The owner wants to
   count games and labels by character and by stage, to know what to label
   next. They belong in RunItBack's schema as values set once for a game,

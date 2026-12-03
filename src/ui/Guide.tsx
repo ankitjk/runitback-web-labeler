@@ -96,6 +96,9 @@ export function Guide({ schema, canSend = receiver !== '', onClose }: { schema?:
         <h3>Take your time</h3>
         <p>A careful label is worth more than a fast one. <b>Speed</b>, under the video, slows it down.</p>
 
+        <h3>Questions</h3>
+        <p>Reach out to me on Discord if you are unsure of anything, have any questions, or want to provide feedback!</p>
+
         <button class="primary" onClick={onClose}>Got it</button>
         <p class="hint">Esc closes this. It is always behind the <b>How to label</b> button.</p>
       </div>

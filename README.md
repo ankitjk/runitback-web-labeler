@@ -199,7 +199,9 @@ again, or any refusal.
 **How to label**, on the first screen and at the top of the labelling
 screen, opens a short guide written for someone who has never labelled
 anything: what the job is, which keys do it, how to fix a mistake and how
-to finish. It opens by itself the first time a video is opened in a
+to finish. It ends by asking the reader to reach out on Discord with
+questions or feedback, and names no one to reach; that line was added
+after the trial below. It opens by itself the first time a video is opened in a
 browser. It names no class: what each class means opens from the class
 list, from RunItBack's schema. Tried once in headless Chrome 158 on macOS
 (2026-12-03, a build without sign-in served locally, YouTube mode, video
