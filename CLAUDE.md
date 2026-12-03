@@ -202,8 +202,8 @@ checks before a file is sent exist ("Check file"). The deploy workflow
 exists (`.github/workflows/deploy.yml`) and the site is public. The
 published page was tried once by script (2026-12-02, headless Chrome 158, a
 local video file); YouTube mode has not been tried there by script. The
-owner used the page by hand on 2026-12-03 (Brave, the first 30 seconds of
-one video in each mode; whether at the public address was not recorded).
+owner used the published page by hand on 2026-12-03 (Brave 1.98.60, the
+first 30 seconds of one video in each mode).
 Conditions are in the README's status paragraph.
 Nothing in the page can mark a
 file gold; when that is added, it must refuse while any game has
