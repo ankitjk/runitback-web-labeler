@@ -34,9 +34,14 @@ boundaries marked (two from a local file, one on YouTube at 720p) have the
 same stored times as RunItBack's existing labels for that video. That is
 three boundaries, not a measurement, and it does not show which frame was
 on screen. Nobody has labelled a whole game with it, and no one else is
-known to have used it. The page itself has no automated tests: the logic
-under it does, and the page is checked by driving it in headless Chrome
-with a throwaway script. Nothing in the page can mark a file gold yet.
+known to have used it. The page itself has automated tests since 2026-12-03 (`e2e/`, run by
+`npm run test:page`): a real browser clicks and types through the first
+screen, the keys, the explanations, each game's values and sending. In
+them YouTube's player, RunItBack's schema and list, and the receiving
+program are stand-ins, so they show what the page does and not what
+YouTube does; a Discord sign-in is never made. They run in one browser,
+Chromium, at one window size. Not in them: a local video file, opening
+a label file, a pending sign-in, and the cut, move and delete keys. Nothing in the page can mark a file gold yet.
 
 ## Saving
 
@@ -492,6 +497,8 @@ npm install
 npm run dev      # serve the page locally; it prints the address
 npm run check    # type check
 npm test         # tests, including the shared label-format cases
+npx playwright install chromium   # once: the browser the page tests run in
+npm run test:page                 # the page itself, in that browser
 npm run build    # build the site into dist/
 ```
 
