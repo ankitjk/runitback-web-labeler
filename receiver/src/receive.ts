@@ -177,7 +177,7 @@ export async function receive(request: Request, env: Env, deps: Deps): Promise<R
 
       const member = await deps.fetch(`${DISCORD}/users/@me/guilds/${encodeURIComponent(guild)}/member`, asUser);
       if (member.status === 429 || member.status >= 500) throw new Refusal(503, 'Discord is busy. Try again in a minute.');
-      if (!member.ok) throw new Refusal(403, 'Only members of the project\'s Discord server can label. Join the server, then sign in again.');
+      if (!member.ok) throw new Refusal(403, 'You need to be a member of the project\'s Discord server to label. Once you are, sign in again.');
 
       // Their handle is a code, not their name: nothing that identifies them goes into a public label file.
       // The username Discord also sent is not used and not kept: the id is what says who they are.
