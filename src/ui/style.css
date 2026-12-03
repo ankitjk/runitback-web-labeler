@@ -23,9 +23,11 @@ h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: 
 .setup fieldset.labels label { margin: 0.4rem 0; font-weight: 400; }
 .setup .rescue { margin: 0.2rem 0 0.6rem 1.4rem; }
 .setup .rescue small { margin-top: 2px; }
-.setup .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-.setup .choices section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
+.setup .choices { display: grid; gap: 1rem; }
+.setup .choices section, .setup .choices details { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
 .setup .choices h2 { font-size: 16px; }
+.setup .choices summary { cursor: pointer; color: var(--dim); }
+.setup .choices details[open] summary { margin-bottom: 0.6rem; }
 .error { color: #ff8a80; }
 
 .labeler { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 380px; gap: 8px; padding: 8px; }

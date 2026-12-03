@@ -1,6 +1,6 @@
 // The first screen: which video, who is labelling, which labels
 // to start from, and where the picture comes from.
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { kept, keptText, sameFile, type Kept } from '../core/autosave';
 import { loadFile, type LabelFile } from '../core/file';
 import { checkHandle } from '../core/handle';
@@ -80,6 +80,14 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
   }, [id]);
   // What will be used when nothing was chosen: the kept copy if there is one, else an opened file, else a new file.
   const choice = from ?? (copy.kept ? 'kept' : opened ? 'file' : 'new');
+  // Labelling from a downloaded copy is kept out of the way: most people label on YouTube. It is shown
+  // when the labels chosen were made that way, or are gold (which YouTube mode refuses), or when asked for.
+  const chosen = choice === 'kept' ? copy.kept?.file : choice === 'file' ? opened?.file : undefined;
+  const madeLocally = !!chosen && (chosen.role === 'gold' || chosen.games.some((g) => g.mode === 'local'));
+  const [asked, setAsked] = useState<boolean | null>(null); // null: the section was not opened or closed by hand
+  const advanced = asked ?? madeLocally;
+  // Other labels chosen: what was done by hand for the earlier ones no longer counts.
+  useEffect(() => setAsked(null), [chosen]);
 
   /** Hand over the kept copy as a file, unchecked: the way out when it can no longer be opened. */
   function downloadKept() {
@@ -224,9 +232,9 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
           <p>Nothing to download. YouTube chooses the picture quality.</p>
           <button disabled={busy} onClick={() => start((vid) => ({ kind: 'youtube', id: vid }))}>Label on YouTube</button>
         </section>
-        <section>
-          <h2>Open a downloaded copy</h2>
-          <p>Download the video yourself, then open the file here. It stays on your computer.</p>
+        <details class="advanced" open={advanced} onToggle={(e) => { if (e.currentTarget.open !== advanced) setAsked(e.currentTarget.open); }}>
+          <summary>Advanced: label from a downloaded copy</summary>
+          <p>Download the video yourself, then open the file here. It stays on your computer. A gold file can only be opened this way.</p>
           {command && <pre>{command}</pre>}
           <label class="file">
             The video file:{' '}
@@ -241,7 +249,7 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
               }}
             />
           </label>
-        </section>
+        </details>
       </div>
       {error && <p class="error" role="alert">{error}</p>}
     </main>

@@ -191,7 +191,7 @@ There is no changelog and no issue list yet (owner's decision, 2026-11-30).
 RunItBack and runitback-labeler have more process than this; do not assume
 their hooks or skills exist here.
 
-## Not set up yet (as of 2026-12-02)
+## Not set up yet (as of 2026-12-03)
 
 The labelling screen works in both modes and saves: a downloaded file, a copy
 kept in the browser, the handle, `mode`, `labelled_by`, and the refusals when
@@ -200,9 +200,11 @@ low-quality warning, `youtube_quality`, stopping while the embedded player
 shows another video, and a frame rate supplied by the link (`fps=`). The
 checks before a file is sent exist ("Check file"). The deploy workflow
 exists (`.github/workflows/deploy.yml`) and the site is public. The
-published page was tried once (2026-12-02, headless Chrome 158, a local
-video file; conditions in the README's status paragraph);
-YouTube mode has not been tried there.
+published page was tried once by script (2026-12-02, headless Chrome 158, a
+local video file); YouTube mode has not been tried there by script. The
+owner used the published page by hand on 2026-12-03 (Brave 1.98.60, the
+first 30 seconds of one video in each mode).
+Conditions are in the README's status paragraph.
 Nothing in the page can mark a
 file gold; when that is added, it must refuse while any game has
 `mode: "youtube"`. The page has no automated tests: it was checked by

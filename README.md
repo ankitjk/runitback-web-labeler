@@ -19,11 +19,18 @@ screen (a custom player over YouTube's embedded player or over a video file
 from your disk, the keys, the segment strips and list), saving (below), the
 label-file logic tested against the shared cases, and a timing measurement
 (`measure/`), the checks for YouTube mode and the checks before a file is
-sent (both below). The page has been tried only in headless Chrome, driven
-by a script. The public address was tried that way once (2026-12-02, headless Chrome 158
+sent (both below). Most of what is said here was tried in headless Chrome,
+driven by a script. The public address was tried that way once (2026-12-02, headless Chrome 158
 on macOS, with a video file from disk): it loaded RunItBack's classes and example images and
 contacted only its own host and `raw.githubusercontent.com`. YouTube mode has
-not been tried at the public address, and nobody has labelled a video there.
+not been tried by script at the public address. One person, the owner, has
+used the page by hand, at the public address (2026-12-03, Brave 1.98.60 on
+macOS): the first 30 seconds of one video in each mode, saved to a file. The three
+boundaries marked (two from a local file, one on YouTube at 720p) have the
+same stored times as RunItBack's existing labels for that video. That is
+three boundaries, not a measurement, and it does not show which frame was
+on screen. Nobody has labelled a whole game with it, and no one else is
+known to have used it.
 
 ## Saving
 
@@ -55,7 +62,10 @@ not been tried at the public address, and nobody has labelled a video there.
   key or click; it stayed paused for 6 seconds untouched in the five runs
   where that was watched. With a made-up file of two games whose labels
   stop at 210 s in the second, both modes opened on that frame in game 2
-  (a local file once, YouTube twice). Not tried in a normal browser.
+  (a local file once, YouTube twice). By hand, the owner reports that
+  continuing from the kept copy works in both modes (2026-12-03, Brave
+  1.98.60 on macOS, at the public address). The jump key and button were not tried by
+  hand.
 - **Download the kept copy** on the first screen saves that copy's labels
   as a label file, without opening or checking them. It is the way to get
   labels out when the copy can no longer be opened, for example after a
@@ -82,7 +92,10 @@ not been tried at the public address, and nobody has labelled a video there.
 
 - Two ways to watch the video, with the same keys and the same label file:
   an embedded YouTube player, or a video file you open from your own disk.
-  Videos are never uploaded or hosted by this project.
+  Videos are never uploaded or hosted by this project. The first screen
+  offers YouTube. The video file is under "Advanced: label from a downloaded
+  copy", which is closed until you open it, and opens by itself when you
+  choose labels that were made from a local file or are gold.
 - The label file follows "label format 1", defined in
   [RunItBack](https://github.com/ankitjk/RunItBack/tree/main/label_format)
   together with test cases every tool must pass.
@@ -119,15 +132,21 @@ Chrome on 2026-12-02, with a file holding an overlap and no frame rate.
   YouTube records the lowest quality the player reported since your previous
   change, up to that edit. The page reads the quality about 60 times a
   second while it is open.
-- **Another video.** The embedded player can move to another video by itself
-  (its "More videos" panel). The page checks which video the player reports.
+- **Another video.** The embedded player is able to show another video than
+  the one it was given (its "More videos" panel is one way that might
+  happen). The page checks which video the player reports.
   If it is not yours, or the player does not say, every key, control and
   change is refused, your video is asked for again, and labelling goes on
   only once the player reports your video paused on the frame you were on.
   An open label or mark is dropped, and the page says so. The page cannot
   stop the click itself. Tried once, in headless Chrome 158 on 2026-12-01,
-  by telling the player from a script to load another video; a real click on
-  the "More videos" panel has not been tried.
+  by telling the player from a script to load another video. A real click on
+  the "More videos" panel, tried by the owner (2026-12-03, Brave 1.98.60 on
+  macOS, at the public address), opened the other video on YouTube in a new tab and did not appear
+  to change the video in the page's player. So the player was not seen to
+  move to another video from that panel, and the click did not put the
+  check above to work: it is still tried by script only. The page sets the player's `rel=0`, which YouTube documents as
+  keeping the panel to videos from the same channel; that was not checked.
 - **Frame rate.** YouTube's player does not report it. RunItBack can put it
   in the link it hands out: `?v=<video>&fps=60`. It is then fixed.
   Only common rates are taken (24, 25, 30, 50, 60, 120 and the 23.976,
