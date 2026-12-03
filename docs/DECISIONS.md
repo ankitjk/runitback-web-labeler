@@ -12,8 +12,9 @@ rest can be checked against the README and the git history.
 ## 2026-12-03
 
 - **The stage and both characters are required on every labelled game.**
-  Decided by the owner in RunItBack's session and passed on by it; this
-  session did not hear it from the owner directly. The page refuses to
+  Decided by the owner in RunItBack's session and passed on by it. This
+  session built it on that word and committed it only after the owner
+  confirmed it here. The page refuses to
   send, the receiving program and RunItBack's import refuse the file, and
   saving work in progress is never blocked. The schema says which values
   are required (`required: true`), so the code names none. The stage gains
