@@ -35,6 +35,8 @@ export interface Player {
    * suggestions at the end). Null when it does not say, and on a local file.
    */
   showing(): string | null;
+  /** YouTube: the title of the video being labelled, once the player knows it. Null otherwise, and on a local file. */
+  title(): string | null;
   /**
    * YouTube: start loading the video being labelled again, playing from the
    * given time. The caller waits until the player reports that video at that
@@ -63,6 +65,8 @@ interface YTPlayer {
   getPlayerState(): number;
   getPlaybackQuality(): string;
   getVideoUrl(): string;
+  /** Not in YouTube's documentation, so it may be missing: the title is then simply not known. */
+  getVideoData?(): { video_id?: unknown; title?: unknown } | undefined;
   loadVideoById(options: { videoId: string; startSeconds: number }): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   playVideo(): void;
@@ -152,6 +156,15 @@ export async function createYouTubePlayer(container: HTMLElement, id: string): P
     showing: () => {
       try {
         return shownId(yt.getVideoUrl());
+      } catch {
+        return null;
+      }
+    },
+    title: () => {
+      try {
+        const data = yt.getVideoData?.();
+        // Only the title of the video being labelled: the player can be showing another one.
+        return data && data.video_id === id && typeof data.title === 'string' && data.title.trim() ? data.title.trim() : null;
       } catch {
         return null;
       }
@@ -263,6 +276,7 @@ export async function createLocalPlayer(container: HTMLElement, file: Blob | str
       quality: () => `${video.videoWidth}x${video.videoHeight}`,
       resolution: () => [video.videoWidth, video.videoHeight],
       showing: () => null,
+      title: () => null,
       restore: () => {},
       destroy: () => {
         alive = false;

@@ -102,7 +102,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         // A new file has nothing in it yet, so there is nothing to lose.
         const safe = start.labels ? start.labels.inAFile : true;
         setInFile(safe ? opened.file : null);
-        keptCopy.current = { file: opened.file, inAFile: safe };
+        keptCopy.current = { file: opened.file, inAFile: safe, title: start.title };
         const store = browserStore();
         lastKeptAt.current = store ? keptAt(store, source.id) : null;
       } catch (e) {
@@ -121,27 +121,41 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   // Set by a jump: until the player reports this frame, the frame it reports is not followed into another group.
   const jumping = useRef<{ frame: number; until: number } | null>(null);
 
+  // The video's title, for the list of copies on the first screen: what was kept before, until YouTube's player gives it.
+  const [title, setTitle] = useState(start.title);
+  const titleRef = useRef(title);
+  titleRef.current = title;
+
   // Keep a copy in the browser after every change, so a closed tab loses nothing.
-  const keptCopy = useRef<{ file: LabelFile; inAFile: boolean } | null>(null);
+  const keptCopy = useRef<{ file: LabelFile; inAFile: boolean; title: string | null } | null>(null);
   const lastKeptAt = useRef<string | null>(null); // when the copy in the browser was last written, as this tab knows it
+  const ours = useRef(start.labels?.fromKept === true); // the copy in the browser holds this session's labels
   useEffect(() => {
     if (!state || !keptCopy.current) return;
     const inAFile = state.file === inFile;
-    if (keptCopy.current.file === state.file && keptCopy.current.inAFile === inAFile) return;
+    const same = keptCopy.current.file === state.file && keptCopy.current.inAFile === inAFile;
+    if (same && keptCopy.current.title === title) return;
+    // A title alone is added only to a copy that holds these very labels: the one this session was opened
+    // from, or one this tab has written. It never makes a copy, and never replaces one the person did not open
+    // (the first screen promises that copy stays until a change is made).
+    if (same && (!ours.current || lastKeptAt.current === null)) return;
     try {
       const store = browserStore();
       if (!store) throw new Error('this browser has its storage turned off');
       // Another tab on the same video shares the copy. Do not replace what it wrote.
       if (keptAt(store, state.file.video_id) !== lastKeptAt.current) throw new Error('another tab or window changed the copy of this video');
-      const at = new Date().toISOString();
-      keep(store, state.file, at, inAFile);
+      // A title is not a change to the labels: the copy keeps the time of its last change.
+      const at = same && lastKeptAt.current !== null ? lastKeptAt.current : new Date().toISOString();
+      // On YouTube the link's rate goes with the copy, so it can be continued without the link. A video file is measured each time.
+      keep(store, state.file, at, inAFile, { fps: source.kind === 'youtube' ? start.fps : null, title });
       lastKeptAt.current = at;
-      keptCopy.current = { file: state.file, inAFile };
+      ours.current = true;
+      keptCopy.current = { file: state.file, inAFile, title };
       setKeepError('');
     } catch (e) {
       setKeepError(e instanceof Error ? e.message : String(e));
     }
-  }, [state?.file, inFile]);
+  }, [state?.file, inFile, title]);
   const dirty = state !== null && state.file !== inFile;
 
   // What the project's import would refuse in the file as it would be saved now.
@@ -324,6 +338,8 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         }
         if (!trusted(g) || todo === 'resume') return;
         if (p.quality() !== s.by.quality) setState((x) => (x ? session.setQuality(x, p.quality()) : x));
+        const named = p.title();
+        if (named && named !== titleRef.current) setTitle(named);
         // Hold the frame the labels were continued at: put the player back each time it starts by itself,
         // until the person does something or the hold runs out.
         const held = opening.current;
@@ -464,7 +480,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
             : mustChoose
             ? <span class="note warn">could not be measured: choose the video's frame rate before you can label</span>
             : state.by.fpsFrom === 'project'
-            ? <span class="note">given by the link</span>
+            ? <span class="note">{start.fpsRemembered ? 'remembered from the link these labels were started with' : 'given by the link'}</span>
             : state.by.fpsFrom === 'person'
             ? <span class="note">set by you</span>
             : <span class="note warn">not reported by the player: set it to the video's frame rate before you start</span>)}
