@@ -6,6 +6,8 @@
 // each time labelling starts, so a class added there needs no change here.
 
 export const PROJECT = 'RunItBack';
+/** What the page calls itself, in its title and headings. */
+export const TOOL = `${PROJECT} Labeler`;
 
 /** RunItBack's schema. Its example stills sit beside it and are loaded from the same place. */
 export const SCHEMA_URL = 'https://raw.githubusercontent.com/ankitjk/RunItBack/main/label_format/schemas/runitback.json';

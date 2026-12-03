@@ -2,9 +2,9 @@
 // stays on this computer, in this browser. It holds the handle and the kept
 // copy of the labels. Some private-browsing settings
 // turn it off, so every use allows for it being missing.
-import type { Store } from '../core/autosave';
+import type { ListedStore } from '../core/autosave';
 
-export function browserStore(): Store | null {
+export function browserStore(): ListedStore | null {
   try {
     return window.localStorage;
   } catch {

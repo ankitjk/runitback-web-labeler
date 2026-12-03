@@ -151,6 +151,7 @@ for a confirmed false alarm.
 | `test/` | The case runner, the copied cases with RunItBack's schema (`label_format/`), and a made-up schema for the other tests (`fixtures/schema.json`) |
 | `src/core/` (more) | `project.ts` names the project and its schema address. `session.ts` is the editing behaviour: every key press is one function there, and it records `mode` and `labelled_by` on each game it changes and checks a file before opening it (`openSession`). `guard.ts` decides what to do when YouTube's player shows another video. `importCheck.ts` holds RunItBack's checks before it imports a file. `autosave.ts` is the copy kept in the browser and the text of a saved file, `handle.ts` checks a handle. `markdown.ts` reads a schema's Markdown into data, `youtube.ts` reads a YouTube address |
 | `src/ui/` | The page (Preact). `Setup.tsx` is the first screen, `Labeler.tsx` the labelling screen, `players.ts` the two video sources behind the tool's own controls, `storage.ts` the browser's storage, `download.ts` hands a file to the browser, `strip.ts` draws the segment strips, `Markdown.tsx` shows a schema's Markdown as elements (never as HTML text) |
+| `public/` | The page's icon, in two sizes, made from an image the owner supplied. Copied into the built site as it is |
 | `measure/` | The timing measurement: a standalone page and a Python script, not part of the built site |
 | `scripts/` | The key scan, git hooks and the case sync script |
 
