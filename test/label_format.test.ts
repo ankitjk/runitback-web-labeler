@@ -51,7 +51,7 @@ const show = (v: unknown) => JSON.stringify(v, null, 1);
 
 interface EditCase { rule: string; before: Segment[]; edit: Edit; after?: Segment[]; refused?: boolean }
 interface RoundTripCase { rule: string; file: unknown; saved?: unknown }
-interface ImportCase { rule: string; import_as: Role; file_name: string; video: VideoFacts; file: unknown; refused: string[]; gold_games_counted?: number[] }
+interface ImportCase { rule: string; import_as: Role; file_name: string; video: VideoFacts; benchmark_video_ids?: string[]; file: unknown; refused: string[]; gold_games_counted?: number[] }
 
 describe('the copy of the shared cases', () => {
   const source = JSON.parse(fs.readFileSync(path.join(COPY, 'SOURCE.json'), 'utf8')) as { commit: string; files: Record<string, string> };
@@ -121,7 +121,7 @@ describe('import cases', () => {
   const classes = runitbackClasses();
   it.each(cases<ImportCase>('import'))('%s', (_name, c) => {
     const input = structuredClone(c.file);
-    const problems = checkForImport(input, c.file_name, c.import_as, c.video, classes);
+    const problems = checkForImport(input, c.file_name, c.import_as, c.video, classes, c.benchmark_video_ids ?? []);
     const codes = [...new Set(problems.map((p) => p.code))].sort();
     expect(codes, `${c.rule}\n got: ${show(problems)}`).toEqual([...new Set(c.refused)].sort());
     for (const p of problems) expect(p.message, p.code).toBeTruthy();
@@ -135,7 +135,7 @@ describe('import checks without RunItBack\'s copy of the video', () => {
   const classes = runitbackClasses();
   const versus = ['fps_mismatch', 'resolution_mismatch', 'duration_mismatch'];
   it.each(cases<ImportCase>('import'))('%s: only the comparisons with the video are left out', (_name, c) => {
-    const codes = [...new Set(checkForImport(c.file, c.file_name, c.import_as, null, classes).map((p) => p.code))].sort();
+    const codes = [...new Set(checkForImport(c.file, c.file_name, c.import_as, null, classes, c.benchmark_video_ids ?? []).map((p) => p.code))].sort();
     expect(codes).toEqual([...new Set(c.refused)].filter((code) => !versus.includes(code)).sort());
   });
   it('covers each of the three comparisons', () => {

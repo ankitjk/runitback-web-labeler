@@ -44,9 +44,10 @@ function bytes(text: string): number {
  * Refused: a name that is not `<video id>.json`, text that is too long or not a label file,
  * a gold file (gold is not made through the page), a file with no label, a handle that could not
  * be one, a file in which no game is recorded as edited by the sender, and anything RunItBack's
- * import would refuse in a training file.
+ * import would refuse in a training file. `benchmarkVideoIds` are the videos RunItBack is
+ * measured on, which its import never takes as training.
  */
-export function checkSubmission(name: string, text: string, classes: string[], sender: string): Checked {
+export function checkSubmission(name: string, text: string, classes: string[], sender: string, benchmarkVideoIds: string[] = []): Checked {
   const named = NAME.exec(name);
   if (!named) throw new SubmissionError(`The file must be named after its video, like abcDEF12345.json, not ${JSON.stringify(name.slice(0, 80))}`);
   if (bytes(text) > MAX_BYTES) throw new SubmissionError(`${name}: it is larger than ${MAX_BYTES / 1_000_000} MB, which no label file is`);
@@ -66,7 +67,7 @@ export function checkSubmission(name: string, text: string, classes: string[], s
   if (file.role === 'gold') throw new SubmissionError(`${name}: it is a gold file. Gold files are not sent through the page`);
   const labels = file.games.reduce((n, g) => n + g.labels.length, 0);
   if (labels === 0) throw new SubmissionError(`${name}: it has no labels in it`);
-  const problems = checkForImport(data, name, 'training', null, classes);
+  const problems = checkForImport(data, name, 'training', null, classes, benchmarkVideoIds);
   if (problems.length > 0) throw new SubmissionError(`${name}: RunItBack would refuse it (${problems.length} problem(s))`, problems);
   // The handles end up in the stored file's history, so each must be a handle and nothing else.
   const handles: string[] = [];

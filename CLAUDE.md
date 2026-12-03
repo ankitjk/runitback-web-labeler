@@ -52,6 +52,16 @@ labelling starts**, never written in this code.
 - **Gold labels are never made in YouTube mode.** A file with `role: "gold"`
   cannot be edited in YouTube mode, and a file cannot be marked gold while any
   of its games has `mode: "youtube"`.
+- **A video RunItBack lists as not to be labelled is refused before the work**
+  (the owner's decision, 2026-12-03): gold videos, videos already labelled,
+  and videos RunItBack is measured on. The list is RunItBack's, published
+  beside the schema (`VIDEOS_URL` in `src/core/project.ts`), and is read each
+  time labelling starts; no video id is written in this code. When the list
+  cannot be loaded, labelling does not start. A gold file is not stopped by
+  "gold" or "benchmark" (told to the owner, who did not object; not a
+  decision they stated). The receiving program refuses a listed video again,
+  and a video someone else already sent unless the owner reopened it (a file
+  in `reopen/` of the submissions repo).
 - **The schema is loaded by URL** (decided 2026-11-30), not bundled. RunItBack's
   schema and example stills stay in RunItBack's repo. The page loads
   RunItBack's schema by default (`SCHEMA_URL` in `src/core/project.ts`), so a
@@ -85,7 +95,9 @@ it is at `~/Projects/RunItBack`.
   a file. They must pass too, against `src/core/importCheck.ts`, which the
   page uses to warn a labeller before a file is sent. They are written
   against RunItBack's own classes, so `schemas/runitback.json` is copied with
-  them; the import-case runner is the only test that reads it.
+  them; the import-case runner is the only test that reads it. RunItBack's
+  list of videos not to label (`schemas/runitback/videos.json`) is copied
+  too, and one test checks this repo can read it.
 - If a case looks wrong, or the format needs a change,
   message the RunItBack session (find it with ListAgents). Do not work around
   it here.
@@ -173,6 +185,7 @@ for a confirmed false alarm.
 | `test/` | The case runner, the copied cases with RunItBack's schema (`label_format/`), and a made-up schema for the other tests (`fixtures/schema.json`) |
 | `src/core/` (more) | `project.ts` names the project and its schema address. `session.ts` is the editing behaviour: every key press is one function there, and it records `mode` and `labelled_by` on each game it changes and checks a file before opening it (`openSession`). `guard.ts` decides what to do when YouTube's player shows another video. `importCheck.ts` holds RunItBack's checks before it imports a file. `autosave.ts` is the copy kept in the browser and the text of a saved file, `handle.ts` checks a handle. `markdown.ts` reads a schema's Markdown into data, `youtube.ts` reads a YouTube address |
 | `src/ui/` | The page (Preact). `Setup.tsx` is the first screen, `Labeler.tsx` the labelling screen, `players.ts` the two video sources behind the tool's own controls, `storage.ts` the browser's storage, `download.ts` hands a file to the browser, `strip.ts` draws the segment strips, `Markdown.tsx` shows a schema's Markdown as elements (never as HTML text) |
+| `src/core/` (sending) | `videos.ts` reads RunItBack's list of videos not to label, `submission.ts` is what the receiving program checks in a file, `signin.ts` the Discord sign-in address |
 | `receiver/` | The receiving program, a Cloudflare Worker that is not part of the built site: `receive.ts` is all its logic (sign-in and taking a label file), `pass.ts` signs and reads passes, `wrangler.jsonc` its settings, `README.md` how to set it up. It imports `src/core`. Tested by `test/receiver.test.ts` with stand-ins for Discord and GitHub |
 | `public/` | The page's icon, in two sizes, made from an image the owner supplied. Copied into the built site as it is |
 | `measure/` | The timing measurement: a standalone page and a Python script, not part of the built site |

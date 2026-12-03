@@ -21,6 +21,11 @@ the labelling page:
   `submissions/<video id>/<time>-<Discord id>/<video id>.json`. Every send is a
   new path, so nothing is ever replaced. The commit message gives the sender's
   Discord id and handle.
+- **Free videos.** Before a signed-in person starts a video, the page asks
+  (`POST /check`) whether it may be labelled. It may not when it is on
+  RunItBack's list of videos not to label (gold, already labelled, or measured
+  on), or when someone else has already sent labels for it. The same two
+  checks are made again when a file arrives.
 
 It runs on Cloudflare as a Worker. It keeps no data of its own: no database,
 no log of who sent what beyond the files in the repo.
@@ -112,11 +117,26 @@ run `npx wrangler dev` here, with the four secrets and an
 `http://localhost:5173/`) in `receiver/.dev.vars` (not committed). The
 deployed program does not accept a local page.
 
+## Opening a video for a second labeller
+
+A video that someone has sent is closed to everyone else. To have a second
+person label it on purpose, for example to compare two labellers, add a file
+named exactly after the video's id to a `reopen/` folder in the submissions
+repo (`reopen/abcDEF12345`; its contents do not matter). GitHub's website can
+do this: Add file, Create new file (these steps were not run for this
+project yet). Delete the file to close the video again.
+This does not open a video on RunItBack's list: its import would refuse that
+file anyway.
+
 ## What it refuses
 
 - A request whose `Origin` is not that of a page address in `ALLOWED_REDIRECTS`,
   and a sign-in for a page address that is not in it.
 - A sign-in by someone who is not a member of the server.
+- A video on RunItBack's list of videos not to label, and a video someone
+  else has already sent that is not in `reopen/`. Also any video when the
+  list, or the record of what was sent, cannot be read: it lets nothing
+  through when it cannot tell.
 - A label file without a pass, or with one that ran out or was changed.
 - A file that is not named `<video id>.json`, is larger than 2 MB, is not a
   label file, is gold, has no labels, or that RunItBack's import would refuse.
@@ -143,5 +163,13 @@ deployed program does not accept a local page.
 - **Sign-in attempts are not limited.** Anyone can make this program ask
   Discord about a made-up code, which Discord refuses. Enough of that could
   use up the free daily allowance or get the application slowed by Discord.
+- **A member can learn that a video has been sent.** `/check` tells any
+  signed-in member whether someone else has sent labels for a video. It never
+  says who.
+- **`/check` is not limited either.** Each call asks GitHub once or twice with
+  the storing token. Enough calls would use up that token's allowance, after
+  which every check and send is refused until it resets: it fails closed.
+- **Two people can start the same video at once.** Neither has sent anything
+  yet, so neither is stopped; the second to send is refused then.
 - **Two files stored in the same second can collide.** The second is told to
   send again; nothing is replaced.

@@ -8,9 +8,10 @@ import { checkHandle } from '../core/handle';
 import { PROJECT, schemaAddress, TOOL } from '../core/project';
 import { loadSchema, type Schema } from '../core/schema';
 import { readRate } from '../core/time';
+import { benchmarkVideoIds, blockedReasons, loadVideoList } from '../core/videos';
 import { bareId, videoId, watchUrl } from '../core/youtube';
 import { download } from './download';
-import { receiver, signedIn, signInWithDiscord, signOut, type SignedIn } from './send';
+import { receiver, refusalFor, signedIn, signInWithDiscord, signOut, videosUrl, type SignedIn } from './send';
 import { browserStore, remember, remembered } from './storage';
 
 export type Source = { kind: 'youtube'; id: string } | { kind: 'local'; id: string; file: Blob | string };
@@ -39,6 +40,8 @@ export interface Start {
   fpsRemembered: boolean;
   /** The video's title, when a copy kept earlier has it. */
   title: string | null;
+  /** The videos RunItBack is measured on, from its list: its import never takes one as training. */
+  benchmarkVideoIds: string[];
   /** Null starts a new, empty label file. */
   labels: Labels | null;
 }
@@ -253,8 +256,29 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
         throw new Error(`Could not load the list of classes from ${address}: ${message(e)}. Check your connection and try again.`);
       }
       const schema = loadSchema(data, address);
+
+      // Is this video one that must not be labelled? Asked now, before an hour's work, whatever schema the link names.
+      let list;
+      try {
+        const response = await fetch(videosUrl);
+        if (!response.ok) throw new Error(`the server answered ${response.status}`);
+        list = loadVideoList(await response.json(), videosUrl);
+      } catch (e) {
+        throw new Error(`Could not load the list of videos that are already done: ${message(e)}. Without it this video cannot be checked, so labelling does not start. Check your connection and try again.`);
+      }
+      // Labels already made for it are not lost: they stay in the browser and can be saved.
+      const keptNote = labels?.fromKept ? ' The labels you made for it are still kept in this browser: "Download labels" in the list saves them as a file.' : '';
+      const gold = labels?.file.role === 'gold'; // gold is made on these videos on purpose
+      const reasons = blockedReasons(list, source.id, gold);
+      if (reasons.length > 0) throw new Error(`This video is not to be labelled. ${reasons.join(' ')} Pick another video.${keptNote}`);
+      const measuredOn = benchmarkVideoIds(list);
+      // The receiving program also knows which videos someone else has already sent. Gold is not sent through the page.
+      const pass = needSignIn && !gold ? signedIn(0)?.pass : undefined;
+      const refused = pass ? await refusalFor(source.id, pass) : null;
+      if (refused) throw new Error(`${refused}${keptNote}`);
+
       if (!needSignIn) remember(TYPED_HANDLE_KEY, name);
-      onStart({ schema, schemaUrl: address, otherSchema: overridden, source, handle: name, pass: needSignIn ? signedIn(0)?.pass ?? null : null, fps: rate.fps, fpsRemembered: rate.remembered, title, labels });
+      onStart({ schema, schemaUrl: address, otherSchema: overridden, source, benchmarkVideoIds: measuredOn, handle: name, pass: needSignIn ? signedIn(0)?.pass ?? null : null, fps: rate.fps, fpsRemembered: rate.remembered, title, labels });
     } catch (e) {
       say(message(e));
     } finally {

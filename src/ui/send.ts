@@ -10,12 +10,15 @@
 import { SIGNIN_KEY } from '../core/autosave';
 import { checkHandle } from '../core/handle';
 import type { Problem } from '../core/importCheck';
-import { DISCORD_CLIENT_ID, RECEIVER_URL } from '../core/project';
+import { DISCORD_CLIENT_ID, RECEIVER_URL, VIDEOS_URL } from '../core/project';
 import { authorizeUrl, readCallback } from '../core/signin';
 import { browserStore } from './storage';
 
 /** Where the receiving program is. A developer can point the page at one running on their own machine. */
 export const receiver: string = (import.meta.env.VITE_RECEIVER_URL as string | undefined) || RECEIVER_URL;
+
+/** Where RunItBack's list of videos not to label is. A developer can point the page at another one. */
+export const videosUrl: string = (import.meta.env.VITE_VIDEOS_URL as string | undefined) || VIDEOS_URL;
 
 /** The page's own address as registered with Discord: no query, no file name. */
 export const pageAddress = (): string => location.origin + location.pathname.replace(/index\.html$/, '');
@@ -154,6 +157,17 @@ export async function signInWithDiscord(cancel: AbortSignal): Promise<SignedIn> 
     // Not remembered: the sign-in lasts for this visit only.
   }
   return who;
+}
+
+/**
+ * Ask the receiving program whether this person may label a video: it knows what RunItBack's list
+ * does not, that someone else has already sent labels for it. Null when they may; else why not.
+ */
+export async function refusalFor(video: string, pass: string): Promise<string | null> {
+  const out = await ask('/check', { video, pass });
+  if (!out) return `Whether this video is free to label could not be checked. ${NO_ANSWER}`;
+  if (out.ok && out.body.ok === true) return null;
+  return typeof out.body.error === 'string' ? out.body.error : 'The receiving program would not say whether this video is free to label. Try again.';
 }
 
 export type Sent = { ok: true; receivedAt: string; labels: number; games: number } | { ok: false; error: string; problems: Problem[] };

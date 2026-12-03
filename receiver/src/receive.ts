@@ -2,8 +2,10 @@
 //
 //   POST /signin  after a person signs in with Discord, checks with Discord who they are and that
 //                 they are a member of the project's server, and gives the page a pass (pass.ts).
-//   POST /submit  takes a label file with a pass and, if the file passes RunItBack's checks,
-//                 stores it in a private repo under the sender's Discord id.
+//   POST /check   says whether a signed-in person may label a video, before they start: not one on
+//                 RunItBack's list of videos not to label, and not one someone else already sent.
+//   POST /submit  takes a label file with a pass and, if the video may be labelled and the file
+//                 passes RunItBack's checks, stores it in a private repo under the sender's Discord id.
 //
 // It runs on Cloudflare as a Worker (worker.ts). Everything it does is in this one function, which
 // takes the outside world (`fetch`, the clock) as arguments so the tests can stand in for it.
@@ -11,9 +13,10 @@
 // It trusts nothing the page says. Who a person is comes from Discord; whether a file is
 // acceptable is decided here, with the same code the page uses (src/core).
 
-import { SCHEMA_URL } from '../../src/core/project';
+import { SCHEMA_URL, VIDEOS_URL } from '../../src/core/project';
 import { loadSchema, SchemaError } from '../../src/core/schema';
 import { checkSubmission, MAX_BYTES, SubmissionError, submissionPath } from '../../src/core/submission';
+import { benchmarkVideoIds, blockedReasons, loadVideoList, type VideoList } from '../../src/core/videos';
 import { handleFor, KEY_MIN, makePass, PASS_MS, readPass } from './pass';
 
 export interface Env {
@@ -33,6 +36,8 @@ export interface Env {
   ALLOWED_REDIRECTS?: string;
   /** The schema whose classes a file may use. RunItBack's unless set. */
   SCHEMA_URL?: string;
+  /** The list of videos not to label. RunItBack's unless set. */
+  VIDEOS_URL?: string;
 }
 
 export interface Deps {
@@ -69,6 +74,52 @@ async function json(response: Response): Promise<Record<string, unknown>> {
   }
 }
 
+const GITHUB = (token: string, extra: Record<string, string> = {}) => ({ Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': AGENT, 'X-GitHub-Api-Version': '2022-11-28', ...extra });
+
+/** RunItBack's list of videos not to label. Without it nothing is let through: it is what says a video is free. */
+async function videoList(env: Env, deps: Deps): Promise<VideoList> {
+  const url = env.VIDEOS_URL || VIDEOS_URL;
+  try {
+    const response = await deps.fetch(url, { headers: { 'User-Agent': AGENT } });
+    if (!response.ok) throw new Error(`status ${response.status}`);
+    return loadVideoList(await response.json(), url);
+  } catch {
+    throw new Refusal(502, 'The list of videos that are already done could not be loaded, so this video cannot be checked. Nothing was stored: try again in a minute.');
+  }
+}
+
+/**
+ * Refuse a video that must not be labelled by this person: one on RunItBack's list, or one that
+ * someone else has already sent labels for. The owner lifts the second for a video by adding a
+ * file named after it to the `reopen/` folder of the submissions repo, when a second labeller is
+ * wanted on purpose. A person may always send their own video again.
+ */
+async function mayLabel(videoId: string, senderId: string, list: VideoList, repo: string, token: string, deps: Deps): Promise<void> {
+  const reasons = blockedReasons(list, videoId);
+  if (reasons.length > 0) throw new Refusal(409, `This video is not to be labelled: ${reasons.join(' ')}`);
+
+  const sent = await deps.fetch(`https://api.github.com/repos/${repo}/contents/submissions/${videoId}`, { headers: GITHUB(token) });
+  if (sent.status === 404) return; // nobody has sent it
+  let entries: unknown = null;
+  try {
+    entries = sent.ok ? await sent.json() : null;
+  } catch {
+    entries = null;
+  }
+  const unchecked = new Refusal(502, 'Whether this video was already labelled could not be checked. Nothing was stored: try again in a minute.');
+  if (!Array.isArray(entries)) throw unchecked;
+  // Each send is a folder named <time>-<Discord id>.
+  const byOthers = entries.some((e: unknown) => {
+    const name = typeof e === 'object' && e !== null ? (e as { name?: unknown }).name : null;
+    return typeof name !== 'string' || !name.endsWith(`-${senderId}`);
+  });
+  if (!byOthers) return;
+  const reopened = await deps.fetch(`https://api.github.com/repos/${repo}/contents/reopen/${videoId}`, { headers: GITHUB(token) });
+  if (reopened.ok) return;
+  if (reopened.status !== 404) throw unchecked;
+  throw new Refusal(409, 'Someone else has already sent labels for this video, and it has not been opened for a second labeller. Ask in the Discord server before labelling it.');
+}
+
 export async function receive(request: Request, env: Env, deps: Deps): Promise<Response> {
   const origin = request.headers.get('Origin') ?? '';
   const allowed = origin !== '' && origins(env).map(originOf).includes(origin);
@@ -81,7 +132,7 @@ export async function receive(request: Request, env: Env, deps: Deps): Promise<R
       return new Response(null, { status: allowed ? 204 : 403, headers: { ...cors, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' } });
     }
     const route = new URL(request.url).pathname;
-    if (route !== '/signin' && route !== '/submit') throw new Refusal(404, 'There is nothing at this address.');
+    if (route !== '/signin' && route !== '/check' && route !== '/submit') throw new Refusal(404, 'There is nothing at this address.');
     if (request.method !== 'POST') throw new Refusal(405, 'This address takes POST only.');
     if (!allowed) throw new Refusal(403, 'This program only answers the labelling page.');
     const { DISCORD_CLIENT_ID: client, DISCORD_GUILD_ID: guild, GITHUB_TOKEN: token, SUBMISSIONS_REPO: repo, SESSION_KEY: key, HANDLE_KEY: handleKey } = env;
@@ -135,6 +186,16 @@ export async function receive(request: Request, env: Env, deps: Deps): Promise<R
       return answer(200, { ok: true, handle, expires: new Date(exp).toISOString(), pass: await makePass({ id, handle, exp }, key) });
     }
 
+    // ---- May this video be labelled? Asked before the work, and again when a file arrives. ----
+    if (route === '/check') {
+      const { video, pass } = body;
+      if (typeof video !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(video) || typeof pass !== 'string') throw new Refusal(400, 'The page sent something this program cannot read.');
+      const asker = await readPass(pass, key, deps.now().getTime());
+      if (!asker) throw new Refusal(401, 'Your sign-in has run out or is not valid. Sign in again.');
+      await mayLabel(video, asker.id, await videoList(env, deps), repo, token, deps);
+      return answer(200, { ok: true });
+    }
+
     // ---- A label file ----
     const { name, text, pass } = body;
     if (typeof name !== 'string' || typeof text !== 'string' || typeof pass !== 'string') throw new Refusal(400, 'The page sent something this program cannot read.');
@@ -151,20 +212,23 @@ export async function receive(request: Request, env: Env, deps: Deps): Promise<R
     } catch (e) {
       throw new Refusal(502, `The list of classes could not be loaded${e instanceof SchemaError ? ` (${e.message})` : ''}. Nothing was stored: try again in a minute.`);
     }
+    const list = await videoList(env, deps);
     let checked;
     try {
-      checked = checkSubmission(name, text, classes, sender.handle);
+      checked = checkSubmission(name, text, classes, sender.handle, benchmarkVideoIds(list));
     } catch (e) {
       if (e instanceof SubmissionError) throw new Refusal(422, e.message, e.problems);
       throw e;
     }
+    // The page asked before the work started, but the page can be worked around, and things change meanwhile.
+    await mayLabel(checked.videoId, sender.id, list, repo, token, deps);
 
     // Store it. Every send is a new path, so nothing is ever replaced.
     const path = submissionPath(checked.videoId, deps.now(), sender.id);
     const handles = `, handle(s) ${checked.handles.slice(0, 5).join(', ')}${checked.handles.length > 5 ? ` and ${checked.handles.length - 5} more` : ''}`;
     const stored = await deps.fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
       method: 'PUT',
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': AGENT, 'X-GitHub-Api-Version': '2022-11-28' },
+      headers: GITHUB(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({ message: `Labels for ${checked.videoId} from Discord id ${sender.id} (${sender.handle})${handles}: ${checked.labels} label(s) in ${checked.games} game(s)`, content: base64(text) }),
     });
     if (stored.status !== 201) throw new Refusal(502, 'The file passed the checks but could not be stored. Nothing was kept: send it again in a minute, and save it to a file meanwhile.');

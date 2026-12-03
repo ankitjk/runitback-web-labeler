@@ -170,7 +170,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     const data = saveFile(state.file);
     const role = state.file.role === 'gold' ? 'gold' : 'training';
     // The import also compares the file with its own copy of the video; the page does not have that copy.
-    return { empty: false, problems: checkForImport(data, fileName(state.file), role, null, classIds), gold: role === 'gold' ? goldGamesCounted(data) : null };
+    return { empty: false, problems: checkForImport(data, fileName(state.file), role, null, classIds, start.benchmarkVideoIds), gold: role === 'gold' ? goldGamesCounted(data) : null };
   }, [state?.file, classIds]);
   // The groups with more left unlabelled than counts as finished, for the question before sending.
   const unfinished = useMemo(

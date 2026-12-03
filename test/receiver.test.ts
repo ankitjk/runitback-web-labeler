@@ -7,6 +7,7 @@ import { receive, type Env } from '../receiver/src/receive';
 import { checkHandle } from '../src/core/handle';
 import { authorizeUrl, readCallback } from '../src/core/signin';
 import { checkSubmission, MAX_BYTES, SubmissionError, submissionPath } from '../src/core/submission';
+import { benchmarkVideoIds, blockedReasons, loadVideoList, VideoListError } from '../src/core/videos';
 
 const schemaText = readFileSync(new URL('./fixtures/schema.json', import.meta.url), 'utf8');
 const classes = (JSON.parse(schemaText) as { classes: { id: string }[] }).classes.map((c) => c.id);
@@ -65,6 +66,48 @@ describe('checking a file that was sent', () => {
   });
 });
 
+describe('the list of videos not to label', () => {
+  const data = {
+    list_format: 1, project: 'Kitchen',
+    reasons: { gold: 'Kept for testing.', labelled: 'Already labelled.', benchmark: 'Used to measure.' },
+    videos: [{ video_id: 'goldGOLD001', reasons: ['gold'] }, { video_id: 'bothBOTH001', reasons: ['labelled', 'gold', 'benchmark'] }, { video_id: 'oddODD00001', reasons: ['quarantined'] }],
+  };
+  const list = loadVideoList(data, 'videos.json');
+
+  it('gives the list\'s own sentences, in the list\'s order, and nothing for a video that is not on it', () => {
+    expect(blockedReasons(list, 'goldGOLD001')).toEqual(['Kept for testing.']);
+    expect(blockedReasons(list, 'bothBOTH001')).toEqual(['Kept for testing.', 'Already labelled.', 'Used to measure.']);
+    expect(blockedReasons(list, ID)).toEqual([]);
+    expect(blockedReasons(list, 'GOLDgold001')).toEqual([]); // the whole id, case included
+    expect(benchmarkVideoIds(list)).toEqual(['bothBOTH001']);
+  });
+
+  it('stops a video for a reason it has never heard of', () => {
+    expect(blockedReasons(list, 'oddODD00001')).toEqual(['RunItBack lists it as not to be labelled (quarantined).']);
+    expect(blockedReasons(list, 'oddODD00001', true)).toHaveLength(1);
+  });
+
+  it('does not stop a gold file on a video kept for testing or measured on, but does on one already labelled', () => {
+    expect(blockedReasons(list, 'goldGOLD001', true)).toEqual([]);
+    expect(blockedReasons(list, 'bothBOTH001', true)).toEqual(['Already labelled.']);
+  });
+
+  it.each([
+    ['not an object', []], ['another format', { ...data, list_format: 2 }], ['no reasons', { ...data, reasons: undefined }], ['a reason with no sentence', { ...data, reasons: { gold: '' } }],
+    ['videos that are not a list', { ...data, videos: {} }], ['a video with no id', { ...data, videos: [{ reasons: ['gold'] }] }],
+    ['a video with no reason', { ...data, videos: [{ video_id: 'goldGOLD001', reasons: [] }] }], ['a video listed twice', { ...data, videos: [data.videos[0], data.videos[0]] }],
+  ])('refuses a list with %s, so a broken list never reads as nothing blocked', (_what, bad) => {
+    expect(() => loadVideoList(bad, 'videos.json')).toThrow(VideoListError);
+    expect(() => loadVideoList(bad, 'videos.json')).toThrow(/^videos\.json: /);
+  });
+
+  it('reads RunItBack\'s published list', () => {
+    const real = loadVideoList(JSON.parse(readFileSync(new URL('./label_format/schemas/runitback/videos.json', import.meta.url), 'utf8')));
+    expect(real.videos.size).toBeGreaterThan(0);
+    for (const [id] of real.videos) expect(blockedReasons(real, id).length).toBeGreaterThan(0);
+  });
+});
+
 describe('the sign-in address', () => {
   it('asks Discord for a code, with the challenge, and for nothing more than identity and membership', () => {
     const url = new URL(authorizeUrl('42', PAGE, 'st4te', 'ch4llenge'));
@@ -89,16 +132,25 @@ describe('the receiving program', () => {
   const DISCORD_ID = '123456789012345678';
   const env: Env = {
     DISCORD_CLIENT_ID: '42', DISCORD_GUILD_ID: '777', GITHUB_TOKEN: 'gh-secret', SUBMISSIONS_REPO: 'someone/submissions', SESSION_KEY: KEY, HANDLE_KEY: HKEY,
-    ALLOWED_REDIRECTS: `${PAGE}, http://localhost:5173/, not an address`, SCHEMA_URL: 'https://schema.example/schema.json',
+    ALLOWED_REDIRECTS: `${PAGE}, http://localhost:5173/, not an address`, SCHEMA_URL: 'https://schema.example/schema.json', VIDEOS_URL: 'https://videos.example/videos.json',
   };
   const NOW = Date.parse('2026-12-03T09:45:07.000Z');
   type Call = { url: string; init?: RequestInit };
+  const LIST = {
+    list_format: 1, project: 'Kitchen',
+    reasons: { gold: 'Kept for testing.', labelled: 'Already labelled.', benchmark: 'Used to measure.' },
+    videos: [{ video_id: 'goldGOLD001', reasons: ['gold'] }, { video_id: 'doneDONE001', reasons: ['labelled'] }, { video_id: 'markMARK001', reasons: ['benchmark'] }],
+  };
   /** The outside world. `over` replaces the answer of any address that contains the key. `at` moves the clock. */
-  const world = (over: Record<string, () => Response> = {}, at = NOW) => {
+  const world = (over: Record<string, (init?: RequestInit) => Response> = {}, at = NOW) => {
     const calls: Call[] = [];
     const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
-    const answers: Record<string, () => Response> = {
+    const answers: Record<string, (init?: RequestInit) => Response> = {
       'schema.example': () => new Response(schemaText),
+      'videos.example': () => reply(200, LIST),
+      // Nobody has sent this video, and nothing is reopened, unless a test says otherwise.
+      '/contents/submissions/': (init) => (init?.method === 'PUT' ? reply(201, { content: { path: 'x' }, commit: { sha: 'abc' } }) : reply(404, {})),
+      '/contents/reopen/': () => reply(404, {}),
       '/oauth2/token': () => reply(200, { access_token: 'user-token', token_type: 'Bearer', expires_in: 604800 }),
       '/users/@me/guilds/777/member': () => reply(200, { roles: [], joined_at: '2026-01-01T00:00:00Z' }),
       '/users/@me': () => reply(200, { id: '123456789012345678', username: 'ada.l', global_name: 'Ada' }),
@@ -109,7 +161,7 @@ describe('the receiving program', () => {
       calls.push({ url, init });
       const key = Object.keys(answers).sort((a, b) => b.length - a.length).find((k) => url.includes(k));
       if (!key) throw new Error(`unexpected request to ${url}`);
-      return answers[key]!();
+      return answers[key]!(init);
     };
     return { calls, deps: { fetch, now: () => new Date(at) } };
   };
@@ -211,8 +263,8 @@ describe('the receiving program', () => {
       const { status, body, calls } = await submit();
       expect(status).toBe(200);
       expect(body).toEqual({ ok: true, video: ID, labels: 1, games: 1, receivedAt: '2026-12-03T09:45:07.000Z' });
-      expect(calls.map((c) => new URL(c.url).host)).toEqual(['schema.example', 'api.github.com']);
-      const put = calls.find((c) => c.url.includes('api.github.com'))!;
+      expect(calls.map((c) => `${c.init?.method ?? 'GET'} ${new URL(c.url).host}`)).toEqual(['GET schema.example', 'GET videos.example', 'GET api.github.com', 'PUT api.github.com']);
+      const put = calls.find((c) => c.init?.method === 'PUT')!;
       expect(put.url).toBe(`https://api.github.com/repos/someone/submissions/contents/submissions/${ID}/20261203T094507Z-123456789012345678/${NAME}`);
       expect(put.init?.method).toBe('PUT');
       expect((put.init?.headers as Record<string, string>).Authorization).toBe('Bearer gh-secret');
@@ -238,16 +290,20 @@ describe('the receiving program', () => {
       const { status, body, calls } = await submit({ text: bad });
       expect(status).toBe(422);
       expect((body?.problems as { code: string }[]).map((p) => p.code)).toEqual(['class_not_in_schema']);
-      expect(calls.map((c) => c.url)).toEqual(['https://schema.example/schema.json']);
+      expect(calls.map((c) => c.url)).toEqual(['https://schema.example/schema.json', 'https://videos.example/videos.json']);
     });
 
     it('says so when it could not be stored, or the classes could not be loaded', async () => {
-      const unstored = await submit({}, world({ 'api.github.com': () => new Response('{}', { status: 409 }) }));
+      const unstored = await submit({}, world({ '/contents/submissions/': (init) => new Response('{}', { status: init?.method === 'PUT' ? 409 : 404 }) }));
       expect(unstored.status).toBe(502);
       expect(String(unstored.body?.error)).toMatch(/could not be stored/);
       const noClasses = await submit({}, world({ 'schema.example': () => new Response('nope', { status: 500 }) }));
       expect(noClasses.status).toBe(502);
       expect(noClasses.calls).toHaveLength(1);
+      const noList = await submit({}, world({ 'videos.example': () => new Response('nope', { status: 404 }) }));
+      expect(noList.status).toBe(502);
+      expect(String(noList.body?.error)).toMatch(/list of videos/);
+      expect(noList.calls.some((c) => c.url.includes('api.github.com'))).toBe(false);
     });
 
     it('is taken from the page only', async () => {
@@ -277,6 +333,85 @@ describe('the receiving program', () => {
     const out = await run(post('/submit', {}, { origin: '' }), world(), { ...env, ALLOWED_REDIRECTS: 'not an address, ,' });
     expect(out.status).toBe(403);
     expect((await receive(post('/submit', {}, { method: 'OPTIONS', origin: '' }), { ...env, ALLOWED_REDIRECTS: 'junk' }, world().deps)).status).toBe(403);
+  });
+
+  describe('videos that are not to be labelled', () => {
+    const sentBy = (...ids: string[]) => () => new Response(JSON.stringify(ids.map((id, i) => ({ name: `2026120${i + 1}T000000Z-${id}`, type: 'dir' }))), { status: 200 });
+    const check = async (video: string, w = world()) => run(post('/check', { video, pass: await aPass() }), w);
+    /** A file for another video, labelled by the signed-in person. */
+    const fileFor = async (video: string) => ({ name: `${video}.json`, text: await mine({ ...file(), video_id: video, video_path: `https://www.youtube.com/watch?v=${video}` }) });
+
+    it('lets a free video be started and sent', async () => {
+      const out = await check(ID);
+      expect(out.status).toBe(200);
+      expect(out.body).toEqual({ ok: true });
+      expect(out.calls.map((c) => c.url)).toEqual(['https://videos.example/videos.json', `https://api.github.com/repos/someone/submissions/contents/submissions/${ID}`]);
+    });
+
+    it.each([['goldGOLD001', /Kept for testing\./], ['doneDONE001', /Already labelled\./], ['markMARK001', /Used to measure\./]])('refuses %s, with the list\'s own sentence, before the work and when a file arrives', async (video, sentence) => {
+      const before = await check(video);
+      expect(before.status).toBe(409);
+      expect(String(before.body?.error)).toMatch(sentence);
+      const after = await submit(await fileFor(video));
+      expect([409, 422]).toContain(after.status); // a benchmark video is also one of RunItBack's own refusals
+      expect(after.calls.some((c) => c.init?.method === 'PUT')).toBe(false);
+    });
+
+    it('refuses a benchmark video by RunItBack\'s own check too', async () => {
+      const out = await submit(await fileFor('markMARK001'));
+      expect(out.status).toBe(422);
+      expect((out.body?.problems as { code: string }[]).map((p) => p.code)).toEqual(['benchmark_video']);
+    });
+
+    it('compares the whole video id', async () => {
+      expect((await check('goldGOLD002')).status).toBe(200);
+      expect((await check('GOLDgold001')).status).toBe(200);
+    });
+
+    it('refuses a video someone else has already sent, unless the owner reopened it', async () => {
+      const other = world({ [`/contents/submissions/${ID}`]: sentBy('999999999999999999') });
+      const before = await check(ID, other);
+      expect(before.status).toBe(409);
+      expect(String(before.body?.error)).toMatch(/Someone else has already sent labels/);
+      const after = await submit({}, world({ [`/contents/submissions/${ID}`]: (init) => (init?.method === 'PUT' ? new Response('{}', { status: 201 }) : sentBy('999999999999999999')()) }));
+      expect(after.status).toBe(409);
+      expect(after.calls.some((c) => c.init?.method === 'PUT')).toBe(false);
+
+      const reopened = world({ [`/contents/submissions/${ID}`]: sentBy('999999999999999999'), [`/contents/reopen/${ID}`]: () => new Response('{"type":"file"}', { status: 200 }) });
+      expect((await check(ID, reopened)).status).toBe(200);
+      // Reopening one video opens no other.
+      expect((await check(ID, world({ [`/contents/submissions/${ID}`]: sentBy('999999999999999999'), '/contents/reopen/zzzzzzzzzzz': () => new Response('{}', { status: 200 }) }))).status).toBe(409);
+    });
+
+    it('lets a person send their own video again, but not once someone else has too', async () => {
+      expect((await check(ID, world({ [`/contents/submissions/${ID}`]: sentBy(DISCORD_ID, DISCORD_ID) }))).status).toBe(200);
+      const again = await submit({}, world({ [`/contents/submissions/${ID}`]: (init) => (init?.method === 'PUT' ? new Response('{}', { status: 201 }) : sentBy(DISCORD_ID)()) }));
+      expect(again.status).toBe(200);
+      expect((await check(ID, world({ [`/contents/submissions/${ID}`]: sentBy(DISCORD_ID, '999999999999999999') }))).status).toBe(409);
+      // An id that only ends like the sender's is someone else.
+      expect((await check(ID, world({ [`/contents/submissions/${ID}`]: sentBy(`9${DISCORD_ID}`) }))).status).toBe(409);
+    });
+
+    it('lets nothing through when it cannot tell', async () => {
+      const cases: Record<string, () => Response>[] = [
+        { 'videos.example': () => new Response('nope', { status: 500 }) },
+        { 'videos.example': () => new Response(JSON.stringify({ ...LIST, list_format: 2 }), { status: 200 }) },
+        { 'videos.example': () => new Response(JSON.stringify({ ...LIST, videos: 'none' }), { status: 200 }) },
+        { [`/contents/submissions/${ID}`]: () => new Response('{}', { status: 500 }) },
+        { [`/contents/submissions/${ID}`]: () => new Response('{"not":"a list"}', { status: 200 }) },
+        { [`/contents/submissions/${ID}`]: sentBy('999999999999999999'), [`/contents/reopen/${ID}`]: () => new Response('{}', { status: 500 }) },
+      ];
+      for (const over of cases) {
+        const out = await check(ID, world(over));
+        expect(out.status).toBe(502);
+      }
+    });
+
+    it('answers only someone who is signed in, about something that is a video id', async () => {
+      expect((await run(post('/check', { video: ID, pass: 'made.up' }))).status).toBe(401);
+      expect((await run(post('/check', { video: '../../etc', pass: await aPass() }))).status).toBe(400);
+      expect((await run(post('/check', { video: ID, pass: await aPass() }, { origin: 'https://evil.example' }))).status).toBe(403);
+    });
   });
 
   it('has nothing at other addresses or for other methods', async () => {
