@@ -173,8 +173,10 @@ Where things are, when the name does not say:
 | `receiver/` | The receiving program, a Cloudflare Worker. Not part of the built site; it imports `src/core` |
 | `measure/` | The timing measurement. Not part of the built site |
 
-`RECEIVER_URL` is empty until the receiving program is deployed. While it is
-empty, sign-in and sending are off and the page asks for a typed handle.
+A page with no receiving program's address asks for a typed handle and has no
+sign-in or sending. That is the page under `npm run dev`, and a build made
+with `VITE_RECEIVER_URL=` set to nothing; the published build uses
+`RECEIVER_URL`.
 
 ## Workflow for every change
 

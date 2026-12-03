@@ -11,8 +11,12 @@ now specific to RunItBack. The classes and stages are still read from
 RunItBack's schema file each time labelling starts, not written in this
 code.
 
-**Status: in progress.** You can open a video, label it, save the labels as a
-file and open that file again. **The site is public** at
+**Status: in progress.** You sign in with Discord (members of RunItBack's
+Discord server only), open a video, label it, save the labels as a file or
+send them to RunItBack, and open a file again. The trials described in
+this paragraph were made before signing in was required (it has been since
+2026-12-03), so they say nothing about the sign-in; that is under "Signing
+in and sending labels". **The site is public** at
 <https://ankitjk.github.io/runitback-web-labeler/> (since 2026-12-02): the
 `deploy` workflow publishes every merge to `main` there. Built so far: the labelling
 screen (a custom player over YouTube's embedded player or over a video file
@@ -85,7 +89,7 @@ with a throwaway script. Nothing in the page can mark a file gold yet.
   hand.
 - **Clear** on the first screen forgets everything the page keeps in the
   browser, after asking: every kept copy of labels, for every video, and
-  your handle. It says how many of the copies were never saved to a file.
+  your Discord sign-in (or your typed handle). It says how many of the copies were never saved to a file.
   Label files you downloaded are not touched, and nothing another site on
   the same host keeps is removed. The page then starts again; a video named
   by the link stays. Another tab that is labelling stops keeping a copy
@@ -100,9 +104,10 @@ with a throwaway script. Nothing in the page can mark a file gold yet.
   it is not a label file until it is repaired by hand.
 - You choose a handle on the first screen. It is written on every group you
   edit, with whether you labelled on YouTube or on a local file. Label files
-  are public, so use a made-up name; an email address is refused. (Once
-  signing in is turned on, the handle is a code made for you instead: see
-  "Signing in and sending labels".)
+  are public, so use a made-up name; an email address is refused. That is
+  the page as a developer runs it. On the public page you sign in instead
+  and the handle is a code made for you: see "Signing in and sending
+  labels".
 - A label file is refused, with the reason, when it is for another video,
   uses a class the schema does not have, holds an email address as a handle,
   is a gold file opened on the YouTube player, or states a video length more
@@ -117,12 +122,35 @@ with a throwaway script. Nothing in the page can mark a file gold yet.
 
 ## Signing in and sending labels
 
-**Written, tested with stand-ins, and not turned on** (as of 2026-12-03). The
-public page does not show any of this until the receiving program is
-deployed and its address is set in `src/core/project.ts`.
+**On since the receiving program's address was set in
+`src/core/project.ts` (2026-12-03), and not yet tried by a person.** The
+public page asks for a Discord sign-in. It was tested with stand-ins (the
+run described below). On the deployed program, five made-up requests were
+checked from a terminal on 2026-12-03: the browser's pre-check from the
+page's address was allowed; a sign-in with a made-up code was refused as
+"Discord did not accept the sign-in", which shows every setting is present
+and Discord answered, not that each is right; a sign-in for another page
+address, and a check and a send with a made-up pass, were each refused. The
+same day, in headless Chrome 158 on macOS, a build of the page served on the
+developer's machine (not the public address) showed only the sign-in section
+and the labels kept in the browser with their download buttons, and the
+button opened Discord's login window. **A real Discord sign-in, a real send and a
+file reaching the private repo have not been tried,** so it is not known
+that the Discord server's id, the GitHub token or the redirect registered at
+Discord are right.
 
-- **Sign in with Discord first.** The first screen then starts with one
-  button. Only a member of RunItBack's Discord server can sign in or send
+- **Without a sign-in nothing can be labelled,** and that includes the owner
+  labelling gold from a video file. Labels already kept in the browser can
+  still be downloaded without signing in.
+- **It depends on two services.** If Discord or the receiving program cannot
+  be reached, nobody new can sign in. Someone already signed in cannot start
+  or continue a video either, except a gold file, because the page asks the
+  receiving program first; they can still download. The receiving program runs on
+  Cloudflare's free allowance, which is limited per day.
+- **A person who is not in the Discord server** is told so and cannot go on.
+  The page does not say how to join.
+
+- **Sign in with Discord first.** The first screen starts with one button. Only a member of RunItBack's Discord server can sign in or send
   labels (the receiving program checks; the page alone could be worked
   around, which gets as far as labelling but not sending).
 - **Your handle is a code, not your name.** Label files are public, so
@@ -156,7 +184,7 @@ deployed and its address is set in `src/core/project.ts`.
 
 ## Videos that are not to be labelled
 
-This part is on now, for everyone: it does not wait for signing in.
+This applies to everyone, signed in or not.
 
 - **RunItBack publishes a list** of videos that must not be labelled as
   training data, beside its schema: videos kept for testing its models
@@ -173,7 +201,7 @@ This part is on now, for everyone: it does not wait for signing in.
   "Download labels" still saves them; the page says so when it refuses.
 - **The list is read under any schema,** including one a link names with
   `?schema=`.
-- **Once signing in is on,** the page also asks the receiving program, which
+- **When you are signed in,** the page also asks the receiving program, which
   knows what the list does not: that someone else has already sent labels
   for the video. That is refused too, until the owner opens the video for
   a second labeller. Sending your own video again is always allowed. The
@@ -199,8 +227,8 @@ on the same machine running the real code, and Discord and GitHub played by
 the script: a non-member refused, a refusal at Discord, a member signed in,
 the code written as the handle, a file received and stored with the same
 text as the kept copy, a pass that is not valid refused, and signing out.
-**Not tried:** the real Discord, GitHub or Cloudflare, a normal browser, or a
-person.
+**Not tried in that run:** the real Discord, GitHub or Cloudflare, a normal
+browser, or a person.
 
 ## Plan
 
@@ -346,7 +374,10 @@ npm run build    # build the site into dist/
 ```
 
 To try the page, open <https://ankitjk.github.io/runitback-web-labeler/>, or
-start `npm run dev` and open the address it prints. When
+start `npm run dev` and open the address it prints. A page served by
+`npm run dev` asks for a typed handle and has no sign-in or "Complete": the
+deployed receiving program answers only the public page. To build a page
+without sign-in, set `VITE_RECEIVER_URL=` (to nothing) for the build. When
 you start labelling it loads RunItBack's schema from
 `https://raw.githubusercontent.com/ankitjk/RunItBack/main/label_format/schemas/runitback.json`
 (tried once, on the built page in headless Chrome 158, 2026-12-02: the

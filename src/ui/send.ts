@@ -14,8 +14,14 @@ import { DISCORD_CLIENT_ID, RECEIVER_URL, VIDEOS_URL } from '../core/project';
 import { authorizeUrl, readCallback } from '../core/signin';
 import { browserStore } from './storage';
 
-/** Where the receiving program is. A developer can point the page at one running on their own machine. */
-export const receiver: string = (import.meta.env.VITE_RECEIVER_URL as string | undefined) || RECEIVER_URL;
+/**
+ * Where the receiving program is; empty when the page has none, and then nobody is asked to sign in.
+ * The published page uses `RECEIVER_URL`. A page a developer serves with `npm run dev` has none, because
+ * the deployed program answers only the published page; `VITE_RECEIVER_URL` points it at one running on
+ * the developer's own machine. Set to nothing, the same variable turns it off in a build.
+ */
+const override = import.meta.env.VITE_RECEIVER_URL as string | undefined;
+export const receiver: string = override ?? (import.meta.env.DEV ? '' : RECEIVER_URL);
 
 /** Where RunItBack's list of videos not to label is. A developer can point the page at another one. */
 export const videosUrl: string = (import.meta.env.VITE_VIDEOS_URL as string | undefined) || VIDEOS_URL;

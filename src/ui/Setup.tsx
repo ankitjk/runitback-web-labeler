@@ -393,11 +393,10 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
         )}
       </section>
       {error && <p class="error" role="alert">{error}</p>}
-      {ready && <>
-
       {copies.length > 0 && (
         <section class="resume">
-          <h2>Continue where you left off</h2>
+          <h2>{ready ? 'Continue where you left off' : 'Labels kept in this browser'}</h2>
+          {!ready && <p class="note">Sign in to continue these. You can download them without signing in.</p>}
           <ul>
             {copies.map((c) => (
               <li>
@@ -412,6 +411,7 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
                     : <small class="error">{c.error}</small>}
                 </div>
                 {!c.kept ? <button type="button" disabled={busy} onClick={() => downloadKept(c.id)}>Download the kept copy</button>
+                  : !ready ? null
                   : needsVideoFile(c.kept.file) ? <button type="button" disabled={busy} onClick={() => resumeWithFile(c)} title="These labels were made with the video file on a computer, so they are continued with that file">Continue with the video file…</button>
                   : <button type="button" class="primary" disabled={busy} onClick={() => resume(c)}>Continue</button>}
               </li>
@@ -419,6 +419,8 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
           </ul>
         </section>
       )}
+
+      {ready && <>
 
       <section class="new">
         <h2>{copies.length > 0 ? 'Label another video' : 'Label a video'}</h2>

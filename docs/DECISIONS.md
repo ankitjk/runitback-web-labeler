@@ -11,6 +11,11 @@ rest can be checked against the README and the git history.
 
 ## 2026-12-03
 
+- **Sign-in is on.** The owner deployed the receiving program and gave its
+  address to be set in the page. It was switched on before a real sign-in
+  had been tried. That order is Claude's recommendation: nobody else was
+  known to be using the site, and it can be switched off again with one
+  line.
 - **`CLAUDE.md` holds rules only; reasons and dates live here.** The owner
   asked for `CLAUDE.md` to be slimmed, saying it is for conventions and was
   becoming a record of design decisions. Keeping the reasons in this file,
