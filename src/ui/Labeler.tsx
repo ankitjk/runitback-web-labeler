@@ -22,10 +22,12 @@ import { browserStore } from './storage';
 import { drawStrip, timeAt, UNKNOWN_CLASS, type StripState } from './strip';
 
 const CLOSEUP_SECS = 10;
+const JUMP_MS = 1500; // how long a player is given to report the frame a jump sent it to
+const OPENING_MS = 4000; // how long after opening a jump may still start YouTube's player by itself
 const RATES = [0.25, 0.5, 1, 1.5, 2];
 const FRAME_RATES = [24000 / 1001, 24, 25, 30000 / 1001, 30, 50, 60000 / 1001, 60];
 const COMMANDS: [string, string][] = [
-  ['Space', 'Play / pause'], ['← →', 'Previous / next frame (1 second while playing)'], ['S', 'Mark; a class key labels from the mark to here'],
+  ['Space', 'Play / pause'], ['← →', 'Previous / next frame (1 second while playing)'], ['Shift+→', 'Jump to the next unlabelled part'], ['S', 'Mark; a class key labels from the mark to here'],
   ['E', 'Close the open label here'], ['C', 'Change the class of the segment'], ['K', 'Cut the segment here'],
   ['[ ]', 'Move the start / end here'], ['Delete', 'Delete the segment'], ['Esc', 'Cancel; clear the selection'], ['Ctrl+Z', 'Undo'], ['Ctrl+S', 'Save the labels to a file'],
 ];
@@ -82,8 +84,19 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         const opened = start.labels
           ? session.openSession(start.labels.file, start.labels.name, source.id, schema, by)
           : session.startSession(session.newFile(source.id, watchUrl(source.id), by.duration, schema.groupFields), by);
+        // Labels that are continued start where they stop: at the first unlabelled part.
+        const rate = opened.by.fps;
+        const gap = start.labels && opened.file.games.some((g) => g.labels.length > 0) ? session.nextUnlabelled(opened.file, -1, 0.5 / rate) : null;
+        const jump = gap !== null && gap.time > 0;
+        if (gap && jump) {
+          made.seekFrame(frameAt(gap.time, rate), rate);
+          jumping.current = { frame: frameAt(gap.time, rate), until: performance.now() + JUMP_MS };
+          // YouTube's player may start playing when it is moved before it has played: the drawing loop stops that.
+          if (made.kind === 'youtube') opening.current = { frame: frameAt(gap.time, rate), until: performance.now() + OPENING_MS };
+        }
         setPlayer(made);
-        setState(opened);
+        // Shown in the group the part is in. `follow` changes no label here: nothing is pending in a session just opened.
+        setState(gap && jump ? { ...session.follow(opened, gap.time, group), message: `Continuing at ${clock(gap.time)}, where the first unlabelled part starts.` } : opened);
         // A new file has nothing in it yet, so there is nothing to lose.
         const safe = start.labels ? start.labels.inAFile : true;
         setInFile(safe ? opened.file : null);
@@ -99,6 +112,12 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
       made?.destroy();
     };
   }, []);
+
+  // Set when continued labels moved YouTube's player on opening: the frame to hold it on, for a short while.
+  const opening = useRef<{ frame: number; until: number } | null>(null);
+
+  // Set by a jump: until the player reports this frame, the frame it reports is not followed into another group.
+  const jumping = useRef<{ frame: number; until: number } | null>(null);
 
   // Keep a copy in the browser after every change, so a closed tab loses nothing.
   const keptCopy = useRef<{ file: LabelFile; inAFile: boolean } | null>(null);
@@ -159,6 +178,21 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const act = (step: (s: Session, t: number) => Session) => setState((s) => (s ? step(s, now()) : s));
   const seekTime = (t: number) => !live.current.state?.stopped && live.current.player?.seekFrame(frameAt(Math.max(0, t), live.current.fps), live.current.fps);
 
+  /** Jump to where the next unlabelled part starts; after the last one, back to the first. */
+  const toUnlabelled = () => {
+    const { state: s, player: p, fps: f, stride: n } = live.current;
+    if (!s || !p || s.stopped) return;
+    const here = now(); // before the jump
+    const jump = (x: Session) => session.jumpToUnlabelled(x, here, n / f, 0.5 / f, group);
+    const { time } = jump(s);
+    if (time !== null) {
+      p.pause();
+      seekTime(time);
+      jumping.current = { frame: frameAt(time, f), until: performance.now() + JUMP_MS };
+    }
+    setState((x) => (x ? jump(x).session : x));
+  };
+
   // Keys.
   useEffect(() => {
     const classByKey = new Map(schema.classes.map((c) => [c.key.toLowerCase(), c.id]));
@@ -170,6 +204,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
       // Typing in a field is not a command. The timeline is a field too, but it takes no typing.
       const typing = target && (/^(SELECT|TEXTAREA)$/.test(target.tagName) || (target instanceof HTMLInputElement && target.type !== 'range'));
       if (!p || !s || typing) return;
+      opening.current = null; // the person has taken over: nothing is held any more
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && key === 's') {
         e.preventDefault(); // or the browser offers to save the page itself
@@ -195,7 +230,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
       const handlers: Record<string, () => void> = {
         ' ': () => (p.playing() ? p.pause() : p.play()),
         ArrowLeft: () => step(p.playing() ? -Math.round(f / n) : -1),
-        ArrowRight: () => step(p.playing() ? Math.round(f / n) : 1),
+        ArrowRight: () => (e.shiftKey ? toUnlabelled() : step(p.playing() ? Math.round(f / n) : 1)),
         s: () => act(session.mark),
         e: () => act(session.close),
         c: () => act(session.startChange),
@@ -223,13 +258,19 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
       const el = e.target as HTMLElement | null;
       if (el && (el.closest('button') || (el instanceof HTMLInputElement && el.type === 'range'))) (document.activeElement as HTMLElement | null)?.blur();
     };
+    // A press anywhere on the page means the person has taken over, as a key does.
+    const taken = () => (opening.current = null);
     window.addEventListener('keydown', onKey);
     window.addEventListener('click', release);
     window.addEventListener('pointerup', release);
+    window.addEventListener('pointerdown', taken);
+    window.addEventListener('blur', taken); // a press inside YouTube's player reaches the page only as this
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('click', release);
       window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointerdown', taken);
+      window.removeEventListener('blur', taken);
     };
   }, [schema]);
 
@@ -281,6 +322,14 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         }
         if (!trusted(g) || todo === 'resume') return;
         if (p.quality() !== s.by.quality) setState((x) => (x ? session.setQuality(x, p.quality()) : x));
+        // Hold the frame the labels were continued at: put the player back each time it starts by itself,
+        // until the person does something or the hold runs out.
+        const held = opening.current;
+        if (held && performance.now() > held.until) opening.current = null;
+        else if (held && p.state() === 'playing') {
+          p.pause();
+          p.seekFrame(held.frame, f);
+        }
       }
       const frame = snapFrame(p.frame(f), live.current.stride);
       const t = frame / f;
@@ -291,7 +340,10 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         if (canvas && st) drawStrip(canvas, st);
       }
       if (p.playing() !== playingRef.current) setPlaying(p.playing());
-      const at = session.groupAt(s.file, frameTime(frame, f));
+      // Just after a jump a player may still report where it was: do not follow that back into the group it left.
+      const sent = jumping.current;
+      if (sent && (performance.now() > sent.until || Math.abs(frame - sent.frame) <= 2)) jumping.current = null;
+      const at = jumping.current ? null : session.groupAt(s.file, frameTime(frame, f));
       if (at !== null && at !== s.game) setState((x) => (x ? session.follow(x, frameTime(frame, f), group) : x));
     };
     handle = requestAnimationFrame(tick);
@@ -378,6 +430,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         <div class="controls">
           <button disabled={frozen} onClick={() => (player?.playing() ? player.pause() : player?.play())}>{playing ? 'Pause' : 'Play'}</button>
           <span class="time" ref={timeLabel}>0:00.00</span>
+          <button disabled={frozen || !state} onClick={toUnlabelled} title="Shift+→. Jumps to where the next unlabelled part starts">Next unlabelled</button>
           <label>Speed
             <select value={String(rate)} disabled={frozen} onChange={(e) => { const r = Number(e.currentTarget.value); setRate(r); player?.setRate(r); e.currentTarget.blur(); }}>
               {RATES.map((r) => <option value={String(r)}>{r}x</option>)}

@@ -36,6 +36,23 @@ not been tried at the public address, and nobody has labelled a video there.
   your computer. The first screen offers to continue from it. Clearing the
   browser's data removes it, so the downloaded file is the one that counts.
   A second tab on the same video stops keeping a copy and says so.
+- **Continuing.** When labels are opened, from the kept copy or from a label
+  file, the video starts paused where their first unlabelled part starts
+  (unless that is the start of the video). **Next unlabelled** (or Shift+→)
+  jumps to where the next unlabelled part starts; when none starts after
+  the playhead it goes back to the first. It changes no label, and it is
+  refused while a label is open or a mark is set. A part shorter than half
+  a frame is not counted. Tried on the built page in headless Chrome 158 on
+  macOS (2026-12-03, a link with `fps=60`, video `XUkRx6CpL04`, labels that
+  stop at 30.8167 s, which is frame 1849; a handful of runs). A local file
+  opened on frame 1849 each time. YouTube's player opened on frame 1849 in
+  some runs and 1848 in others; the stream's quality in those runs was not
+  recorded. YouTube's player starts playing when it is moved before it has
+  played, so the page pauses it again for the first 4 seconds, or until a
+  key or click; it stayed paused for 6 seconds untouched in the five runs
+  where that was watched. With a made-up file of two games whose labels
+  stop at 210 s in the second, both modes opened on that frame in game 2
+  (a local file once, YouTube twice). Not tried in a normal browser.
 - **Download the kept copy** on the first screen saves that copy's labels
   as a label file, without opening or checking them. It is the way to get
   labels out when the copy can no longer be opened, for example after a
