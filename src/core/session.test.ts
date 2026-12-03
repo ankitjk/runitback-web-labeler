@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadFile } from './file';
 import type { GroupField } from './schema';
 import {
-  cancel, close, currentGroup, cutHere, follow, groupAt, mark, moveEdgeHere, newFile, pressClass, removeTarget,
+  cancel, close, currentGroup, cutHere, follow, groupAt, jumpToUnlabelled, mark, moveEdgeHere, newFile, nextUnlabelled, pressClass, removeTarget,
   secondsByClass, select, setGroupField, startChange, startNextGroup, startSession, undo, type Recorder, type Session,
 } from './session';
 
@@ -175,5 +175,119 @@ describe('seconds per class', () => {
   it('adds up labelled time, not segment counts', () => {
     const s = pressClass(mark(close(pressClass(fresh(), 'a', 0), 10), 4), 'b', 6);
     expect([...secondsByClass(currentGroup(s))]).toEqual([['a', 8], ['b', 2]]);
+  });
+});
+
+describe('the next unlabelled part', () => {
+  const frame = 0.5 / 60;
+  // Labels 0-10 and 20-30 in a 100-second group: 10-20 and 30-100 are unlabelled.
+  const some = () => close(pressClass(close(pressClass(fresh(), 'a', 0), 10), 'b', 20), 30);
+
+  it('is the start of the video when nothing is labelled', () => {
+    expect(nextUnlabelled(fresh().file, -1, frame)).toEqual({ time: 0, wrapped: false });
+  });
+
+  it('is where the labels stop, when they run from the start', () => {
+    const s = close(pressClass(fresh(), 'a', 0), 10);
+    expect(nextUnlabelled(s.file, -1, frame)).toEqual({ time: 10, wrapped: false });
+  });
+
+  it('finds a hole between labels, then the next one after the playhead', () => {
+    expect(nextUnlabelled(some().file, -1, frame)).toEqual({ time: 10, wrapped: false });
+    expect(nextUnlabelled(some().file, 10, frame)).toEqual({ time: 30, wrapped: false });
+    expect(nextUnlabelled(some().file, 15, frame)).toEqual({ time: 30, wrapped: false });
+  });
+
+  it('goes back to the first one when none starts after the playhead', () => {
+    expect(nextUnlabelled(some().file, 30, frame)).toEqual({ time: 10, wrapped: true });
+    expect(nextUnlabelled(some().file, 80, frame)).toEqual({ time: 10, wrapped: true });
+  });
+
+  it('looks in every group, in order', () => {
+    // Group 1 is 0-50 and fully labelled; group 2 is 50-100 with labels from 50 to 60.
+    let s = close(pressClass(fresh(), 'a', 0), 50);
+    s = startNextGroup(s, 50, 100, [course], 'round');
+    s = close(pressClass(s, 'b', 50), 60);
+    expect(s.file.games.map((g) => [g.start_sec, g.end_sec])).toEqual([[0, 50], [50, 100]]);
+    expect(nextUnlabelled(s.file, -1, frame)).toEqual({ time: 60, wrapped: false });
+  });
+
+  it('is null when every group is labelled from start to end', () => {
+    const s = close(pressClass(fresh(), 'a', 0), 100);
+    expect(nextUnlabelled(s.file, -1, frame)).toBeNull();
+  });
+
+  it('does not count a stretch shorter than the shortest given, and is not fooled by overlapping labels', () => {
+    const file = loadFile({
+      video_id: 'abcDEF12345', games: [{ game_number: 1, start_sec: 0, end_sec: 100, labels: [
+        { start_sec: 0, end_sec: 60, class: 'a' }, { start_sec: 10, end_sec: 20, class: 'b' }, { start_sec: 60.004, end_sec: 100, class: 'a' },
+      ] }],
+    });
+    expect(nextUnlabelled(file, -1, frame)).toBeNull();
+    expect(nextUnlabelled(file, -1, 0.001)).toEqual({ time: 60, wrapped: false });
+  });
+});
+
+describe('jumping to the next unlabelled part', () => {
+  const frame = 1 / 60;
+  const jump = (s: Session, now: number, near = frame) => jumpToUnlabelled(s, now, near, frame / 2, 'round');
+  // Labels 0-10 and 20-30 in a 100-second group: 10-20 and 30-100 are unlabelled.
+  const some = () => close(pressClass(close(pressClass(fresh(), 'a', 0), 10), 'b', 20), 30);
+
+  it('gives the time to show and changes no label', () => {
+    const s = some();
+    const out = jump(s, 0);
+    expect(out.time).toBe(10);
+    expect(out.session.file).toBe(s.file);
+    expect(out.session.changes).toBe(s.changes);
+    expect(out.session.message).toBe('At 10.000s, where the next unlabelled part starts.');
+  });
+
+  it('moves on from a part the player sits on, or just before', () => {
+    expect(jump(some(), 10).time).toBe(30);
+    expect(jump(some(), 10 - frame).time).toBe(30); // landed one frame early
+    expect(jump(some(), 10 - 2 * frame, 2 * frame).time).toBe(30); // a player that shows every second frame
+    expect(jump(some(), 10 - 2 * frame).time).toBe(10); // two frames early is not at it
+  });
+
+  it('moves on when the stored times of two neighbouring frames are more than a frame apart', () => {
+    // Frame 1849 at 60 a second is stored as 30.8167 and frame 1848 as 30.8: 0.0167 apart, more than 1/60.
+    const s = close(pressClass(close(pressClass(fresh(), 'a', 0), 30.8167), 'b', 40), 50);
+    expect(jump(s, 30.8).time).toBe(50);
+    expect(jump(close(pressClass(fresh(), 'a', 0), 30.8167), 30.8)).toMatchObject({ time: 30.8167, session: { message: 'This is where the only unlabelled part starts, 30.817s.' } });
+  });
+
+  it('goes back to the first part, and says when it is the only one', () => {
+    expect(jump(some(), 50)).toMatchObject({ time: 10, session: { message: 'No unlabelled part starts after here. Back at the first one, 10.000s.' } });
+    const one = close(pressClass(fresh(), 'a', 0), 10);
+    expect(jump(one, 10 - frame)).toMatchObject({ time: 10, session: { message: 'This is where the only unlabelled part starts, 10.000s.' } });
+  });
+
+  it('does not jump when nothing is unlabelled', () => {
+    const s = close(pressClass(fresh(), 'a', 0), 100);
+    expect(jump(s, 5)).toMatchObject({ time: null, session: { file: s.file, message: 'Nothing is unlabelled: every round is labelled from its start to its end.' } });
+  });
+
+  it('is refused while a label is open or a mark is set, so the jump cannot close or drop it', () => {
+    // Group 1 is 0-50, group 2 is 50-100 and empty; a label is open in group 1.
+    let s = startNextGroup(close(pressClass(fresh(), 'a', 0), 10), 50, 100, [course], 'round');
+    s = pressClass(follow(s, 20, 'round'), 'b', 20);
+    expect(s.pending).toEqual({ kind: 'open', start: 20, cls: 'b' });
+    const out = jump(s, 60);
+    expect(out.time).toBeNull();
+    expect(out.session.file).toBe(s.file);
+    expect(out.session.pending).toEqual(s.pending);
+    expect(out.session.message).toBe('Close the open b label with E, or drop it with Esc, before jumping.');
+    const marked = mark(some(), 12);
+    expect(jump(marked, 12)).toMatchObject({ time: null, session: { pending: marked.pending, message: 'Finish what you started, or cancel it with Esc, before jumping.' } });
+  });
+
+  it('shows the group the part is in', () => {
+    // Group 1 is 0-50 and fully labelled; group 2 is 50-100 with labels from 50 to 60.
+    let s = startNextGroup(close(pressClass(fresh(), 'a', 0), 50), 50, 100, [course], 'round');
+    s = follow(close(pressClass(s, 'b', 50), 60), 5, 'round');
+    expect(s.game).toBe(0);
+    const out = jump(s, 5);
+    expect(out).toMatchObject({ time: 60, session: { game: 1, file: s.file, message: 'At 60.000s, where the next unlabelled part starts.' } });
   });
 });

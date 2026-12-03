@@ -423,6 +423,50 @@ export function undo(s: Session): Session {
   return { ...s, file: last.file, game: last.game, undo: rest, pending: null, selected: null, changes: s.changes + 1, message: `Undone (${rest.length} more change(s) can be undone)` };
 }
 
+/**
+ * Where the next unlabelled stretch starts: the first one that starts after `after`, or, when
+ * there is none, the first one in the file (`wrapped`). Null when nothing is unlabelled.
+ * A stretch shorter than `shortest` seconds does not count: less than a frame cannot be labelled.
+ */
+export function nextUnlabelled(file: LabelFile, after: number, shortest: number): { time: number; wrapped: boolean } | null {
+  const starts: number[] = [];
+  for (const g of file.games) {
+    let covered = g.start_sec; // everything in the group before this is labelled
+    for (const seg of [...g.labels].sort((x, y) => x.start_sec - y.start_sec)) {
+      if (seg.start_sec - covered >= shortest) starts.push(covered);
+      covered = Math.max(covered, seg.end_sec);
+    }
+    if (g.end_sec - covered >= shortest) starts.push(covered);
+  }
+  starts.sort((x, y) => x - y);
+  const first = starts[0];
+  if (first === undefined) return null;
+  const next = starts.find((t) => t > after);
+  return next === undefined ? { time: first, wrapped: true } : { time: next, wrapped: false };
+}
+
+/**
+ * The jump to the next unlabelled part: the session as it is after the jump, and the time to show
+ * (null when there is no jump). `near` is how far before a part's start the player may sit and
+ * still be at it: a player does not always land on the frame it was sent to.
+ * No label changes. The jump is refused while a label is open, or a mark or a change is pending,
+ * because moving to another group would close or drop it.
+ */
+export function jumpToUnlabelled(s: Session, now: number, near: number, shortest: number, name: string): { session: Session; time: number | null } {
+  const stay = (message: string) => ({ session: { ...s, message }, time: null });
+  if (s.pending?.kind === 'open') return stay(`Close the open ${s.pending.cls} label with E, or drop it with Esc, before jumping.`);
+  if (s.pending) return stay('Finish what you started, or cancel it with Esc, before jumping.');
+  // Stored times are rounded to 4 decimals, so two neighbouring frames can be up to 0.00005 s further apart than a frame.
+  const reach = near + 1e-4;
+  const gap = nextUnlabelled(s.file, now + reach, shortest);
+  if (!gap) return stay(`Nothing is unlabelled: every ${name} is labelled from its start to its end.`);
+  const at = `${gap.time.toFixed(3)}s`;
+  const message = gap.wrapped && Math.abs(gap.time - now) <= reach ? `This is where the only unlabelled part starts, ${at}.`
+    : gap.wrapped ? `No unlabelled part starts after here. Back at the first one, ${at}.`
+    : `At ${at}, where the next unlabelled part starts.`;
+  return { session: { ...follow(s, gap.time, name), message }, time: gap.time };
+}
+
 /** Index of the group covering a time: start <= t < end. The last group also takes its own end. */
 export function groupAt(file: LabelFile, t: number): number | null {
   const i = file.games.findIndex((g) => g.start_sec <= t && t < g.end_sec);
