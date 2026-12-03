@@ -2,7 +2,7 @@
 // already started with one click, or paste a YouTube address and start. Everything else (opening
 // a label file, labelling from a downloaded copy) is under "Advanced".
 import { useEffect, useState } from 'preact/hooks';
-import { clearAll, HANDLE_KEY, kept, keptText, keptVideos, sameFile, type Kept } from '../core/autosave';
+import { clearAll, TYPED_HANDLE_KEY, kept, keptText, keptVideos, sameFile, type Kept } from '../core/autosave';
 import { loadFile, type LabelFile } from '../core/file';
 import { checkHandle } from '../core/handle';
 import { PROJECT, schemaAddress, TOOL } from '../core/project';
@@ -29,7 +29,7 @@ export interface Start {
   /** True when the link named a schema that is not RunItBack's. */
   otherSchema: boolean;
   source: Source;
-  /** The handle written into the labels: the Discord username when signing in is required, else a name the person chose. */
+  /** The handle written into the labels: the code from the Discord sign-in when signing in is required, else a name the person chose. */
   handle: string;
   /** The pass from the Discord sign-in, which sends labels to the project. Null when the page has no receiving program. */
   pass: string | null;
@@ -115,11 +115,11 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
   // already in the list above is continued from there, so the field is left for another one.
   const [video, setVideo] = useState(() => (linkId ? (copies.some((c) => c.id === linkId) ? '' : watchUrl(linkId)) : linkVideo));
   // With a receiving program, a person signs in with Discord before anything else, and their Discord
-  // username is their handle. Without one (the page as a developer runs it), a handle is typed in.
+  // handle is a code made from their Discord account. Without one (the page as a developer runs it), a handle is typed in.
   const needSignIn = receiver !== '';
   const [who, setWho] = useState<SignedIn | null>(() => (needSignIn ? signedIn() : null));
   const [signing, setSigning] = useState<AbortController | null>(null); // a sign-in is under way
-  const [handle, setHandle] = useState(remembered(HANDLE_KEY));
+  const [handle, setHandle] = useState(remembered(TYPED_HANDLE_KEY));
   const ready = !needSignIn || who !== null;
   const [opened, setOpened] = useState<Labels | null>(null);
   const [from, setFrom] = useState<'kept' | 'file' | 'new' | null>(null); // null: not chosen yet
@@ -216,9 +216,9 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
     if (needSignIn) {
       // The sign-in may have run out while this screen was open.
       const now = signedIn();
-      if (now?.username !== who?.username) setWho(now);
+      if (now?.handle !== who?.handle) setWho(now);
       if (!now) say('Your Discord sign-in has run out. Sign in again.');
-      return now?.username ?? null;
+      return now?.handle ?? null;
     }
     try {
       return checkHandle(handle);
@@ -253,7 +253,7 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
         throw new Error(`Could not load the list of classes from ${address}: ${message(e)}. Check your connection and try again.`);
       }
       const schema = loadSchema(data, address);
-      if (!needSignIn) remember(HANDLE_KEY, name);
+      if (!needSignIn) remember(TYPED_HANDLE_KEY, name);
       onStart({ schema, schemaUrl: address, otherSchema: overridden, source, handle: name, pass: needSignIn ? signedIn(0)?.pass ?? null : null, fps: rate.fps, fpsRemembered: rate.remembered, title, labels });
     } catch (e) {
       say(message(e));
@@ -349,17 +349,18 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
           </label>
         ) : who ? (
           <p class="signedin">
-            Signed in with Discord as <b>{who.username}</b>.{' '}
+            Signed in with Discord.{' '}
             <button type="button" class="link" disabled={busy} onClick={() => { signOut(); setWho(null); }}>Sign out</button>
-            <small>Your Discord username is written into the labels you make. Label files are public.</small>
+            <small>Your labels carry the code <b>{who.handle}</b>, not your name. It is always the same for your Discord account.</small>
           </p>
         ) : (
           <>
             <h2>Sign in to start</h2>
             <p class="note">
-              Labelling is for members of {PROJECT}'s Discord server: only a member can sign in or send labels. Your Discord username is
-              written into the labels you make, and label files are public. {PROJECT} is told your username, your Discord id (kept privately
-              with each file you send) and that you are a member. It is not given your email address.
+              Labelling is for members of {PROJECT}'s Discord server: only a member can sign in or send labels. Label files are public, so
+              your name is not written into them: your labels carry a code made from your Discord account, which only {PROJECT} can match
+              to you. {PROJECT} keeps your Discord id privately with each file you send. Your username is not kept, and your email address
+              is not asked for.
             </p>
             {signing
               ? <p>Waiting for you to finish in the small Discord window. <button type="button" class="link" onClick={() => signing.abort()}>Cancel</button></p>

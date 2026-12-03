@@ -2,9 +2,9 @@
 //
 // A person signs in once, in a small window. The receiving program (receiver/)
 // checks with Discord who they are and that they are in the project's server,
-// and gives the page a pass: their Discord username, and proof of the sign-in
-// that only the receiving program can make or read. The username is the handle
-// written into their labels. The pass goes back with a label file when it is
+// and gives the page a pass: a handle, which is a code made from their Discord
+// account that does not identify them, and proof of the sign-in that only the
+// receiving program can make. The handle is what is written into their labels. The pass goes back with a label file when it is
 // sent. The page never holds a Discord token, and it says "received" only
 // when the receiving program answers that it stored the file.
 import { SIGNIN_KEY } from '../core/autosave';
@@ -91,8 +91,8 @@ export function answerSignIn(): 'signed' | 'refused' | null {
 
 /** A sign-in the page remembers. */
 export interface SignedIn {
-  /** The Discord username: the handle written into the labels. */
-  username: string;
+  /** The handle written into the labels: a code the receiving program made from the Discord account. */
+  handle: string;
   pass: string;
   /** When the pass stops working, as an ISO date and time. */
   expires: string;
@@ -118,11 +118,11 @@ export function signedIn(spare = SPARE_MS): SignedIn | null {
   try {
     const data: unknown = JSON.parse(browserStore()?.getItem(SIGNIN_KEY) ?? 'null');
     if (typeof data !== 'object' || data === null) return null;
-    const { username, pass, expires } = data as Record<string, unknown>;
-    if (typeof username !== 'string' || typeof pass !== 'string' || typeof expires !== 'string') return null;
-    // The username is written into label files as it is, so it must still be a handle (the store can be edited by hand).
-    if (checkHandle(username) !== username) return null;
-    return Date.parse(expires) - Date.now() > spare ? { username, pass, expires } : null;
+    const { handle, pass, expires } = data as Record<string, unknown>;
+    if (typeof handle !== 'string' || typeof pass !== 'string' || typeof expires !== 'string') return null;
+    // It is written into label files as it is, so it must still be a handle (the store can be edited by hand).
+    if (checkHandle(handle) !== handle) return null;
+    return Date.parse(expires) - Date.now() > spare ? { handle, pass, expires } : null;
   } catch {
     return null;
   }
@@ -145,9 +145,9 @@ export async function signInWithDiscord(cancel: AbortSignal): Promise<SignedIn> 
   const grant = await askDiscord(cancel);
   const out = await ask('/signin', grant);
   if (!out) throw new Error(`You signed in with Discord, but the sign-in could not be checked. ${NO_ANSWER}`);
-  const { username, pass, expires, error } = out.body;
-  if (!out.ok || typeof username !== 'string' || typeof pass !== 'string' || typeof expires !== 'string') throw new Error(typeof error === 'string' ? error : 'The sign-in could not be checked. Try again.');
-  const who = { username, pass, expires };
+  const { handle, pass, expires, error } = out.body;
+  if (!out.ok || typeof handle !== 'string' || typeof pass !== 'string' || typeof expires !== 'string') throw new Error(typeof error === 'string' ? error : 'The sign-in could not be checked. Try again.');
+  const who = { handle, pass, expires };
   try {
     browserStore()?.setItem(SIGNIN_KEY, JSON.stringify(who));
   } catch {

@@ -616,7 +616,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
                         <ul>{unfinished.map((u) => <li>{cap(group)} {String(u.game)}: {u.seconds.toFixed(1)} seconds unlabelled</li>)}</ul>
                         <p>"Next unlabelled" (Shift+→) jumps to them. You can also send as it is.</p>
                       </>}
-                  <p>The labels are sent as you, {handle}, the Discord username you signed in with.</p>
+                  <p>The labels are sent under your code, {handle}. {PROJECT} keeps a private record that they came from your Discord account.</p>
                   <button class="primary" onClick={() => void sendNow()}>Send{unfinished.length ? ' as it is' : ''}</button>
                 </>)}
             {sending.step === 'sending' && <p>Sending…</p>}

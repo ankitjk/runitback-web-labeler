@@ -46,9 +46,9 @@ export interface ListedStore extends Store {
 // Every site on the same host shares one store, so everything this page keeps starts with this.
 const OURS = 'runitback-web-labeler:';
 const LABELS = `${OURS}labels:`;
-/** Where the handle is remembered. */
-export const HANDLE_KEY = `${OURS}handle`;
-/** Where a Discord sign-in is remembered: the username and the pass the receiving program gave. */
+/** Where a handle the person typed is remembered (the page without a receiving program). Not the receiving program's secret of a similar name. */
+export const TYPED_HANDLE_KEY = `${OURS}handle`;
+/** Where a Discord sign-in is remembered: the handle and the pass the receiving program gave. */
 export const SIGNIN_KEY = `${OURS}signin`;
 const keyFor = (videoId: string) => `${LABELS}${videoId}`;
 

@@ -1,5 +1,6 @@
 // The pass: what the receiving program gives the page after a Discord sign-in,
-// and takes back with a label file. It says who signed in and until when, and
+// and takes back with a label file. It says who signed in (their Discord id
+// and their handle; not their username, which is not kept anywhere) and until when, and
 // carries a signature made with a key only the receiving program holds, so the
 // page (or anyone else) cannot make one or change one.
 //
@@ -9,8 +10,8 @@
 export interface Signed {
   /** The Discord user id: stable, digits only. */
   id: string;
-  /** The Discord username when they signed in. It is the handle written into their labels. */
-  username: string;
+  /** The handle written into their labels: a code made from the Discord id with a secret key (`handleFor`). */
+  handle: string;
   /** When the pass stops working, in milliseconds since 1970. */
   exp: number;
 }
@@ -31,6 +32,26 @@ const hmacKey = (secret: string, use: 'sign' | 'verify') => crypto.subtle.import
 /** A key shorter than this is refused: a pass signed with a guessable key is worth nothing. */
 export const KEY_MIN = 32;
 
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz234567';
+/**
+ * The handle of a Discord account: "rib-" and ten letters and digits, made from the account's id
+ * with a secret key. The same account always gets the same handle, so a person's labels stay
+ * together, and nobody without the key can work back from a handle to an account or test a guess
+ * (an unkeyed hash would not do: Discord ids are numbers anyone can list). If the key changes,
+ * every handle changes, so it is a key of its own and is never rotated.
+ */
+export async function handleFor(id: string, secret: string): Promise<string> {
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(secret, 'sign'), encoder.encode(`handle:${id}`)));
+  let bits = 0n;
+  for (const byte of mac.slice(0, 8)) bits = (bits << 8n) | BigInt(byte);
+  let out = '';
+  for (let i = 0; i < 10; i++) {
+    out += LETTERS[Number(bits & 31n)];
+    bits >>= 5n;
+  }
+  return `rib-${out}`;
+}
+
 export async function makePass(signed: Signed, secret: string): Promise<string> {
   const payload = b64(encoder.encode(JSON.stringify(signed)));
   const signature = await crypto.subtle.sign('HMAC', await hmacKey(secret, 'sign'), encoder.encode(payload));
@@ -45,9 +66,9 @@ export async function readPass(pass: string, secret: string, now: number): Promi
     if (!(await crypto.subtle.verify('HMAC', await hmacKey(secret, 'verify'), unb64(signature), encoder.encode(payload)))) return null;
     const data: unknown = JSON.parse(new TextDecoder().decode(unb64(payload)));
     if (typeof data !== 'object' || data === null) return null;
-    const { id, username, exp } = data as Record<string, unknown>;
-    if (typeof id !== 'string' || typeof username !== 'string' || typeof exp !== 'number' || !(exp > now)) return null;
-    return { id, username, exp };
+    const { id, handle, exp } = data as Record<string, unknown>;
+    if (typeof id !== 'string' || typeof handle !== 'string' || typeof exp !== 'number' || !(exp > now)) return null;
+    return { id, handle, exp };
   } catch {
     return null;
   }

@@ -34,14 +34,17 @@ labelling starts**, never written in this code.
 - **Videos are never hosted by us.**
 - **Each game records its mode and the handles of the people who edited it.**
   Never an email or a real name: the files are public.
-  Once the receiving program is on (the owner's decision, 2026-12-03), a
-  labeller signs in with Discord before labelling and their Discord username
-  is the handle. The page says, before they sign in, that the username is
-  written into public files, and Discord is never asked for an email
-  address. A Discord username can be someone's real name; the owner has not
-  said how that sits with "never a real name", so ask before relying on it
-  either way. Until the receiving program is on, and when a developer runs
-  the page without one, the handle is a made-up name the person types.
+  Once the receiving program is on (the owner's decisions, 2026-12-03), a
+  labeller signs in with Discord before labelling, and the handle is a code
+  the receiving program makes from their Discord id with a secret key
+  (`rib-` and ten characters): the same for the same account. Nothing
+  public ties it to the account; only the private record of what was sent
+  holds the code and the Discord id together. The Discord username is not kept
+  anywhere: not in a label file, the pass, the browser or the stored
+  record. The Discord id is kept privately, with each file sent. Discord is
+  never asked for an email address. Until the receiving program is on, and
+  when a developer runs the page without one, the handle is a made-up name
+  the person types.
   The exact fields (`mode`, `labelled_by`, `youtube_quality`, and `video_path`
   in a file this tool creates) are in the format's README, under "Written by
   the web labeller".
@@ -124,8 +127,9 @@ it is at `~/Projects/RunItBack`.
 - **The receiving program trusts nothing the page says.** Who a person is
   comes from Discord, and a file is checked again there with the same
   `src/core` code. Its secrets (the GitHub token, the key that signs passes,
-  the Discord server's id) are set at Cloudflare and never written in this
-  repo or pasted into a chat.
+  the key that makes handles, the Discord server's id) are set at Cloudflare
+  and never written in this repo or pasted into a chat. The key that makes
+  handles is never changed: changing it changes everyone's handle.
 - **Measure before claiming.** Every figure in a doc carries its conditions
   (date, browser, mode, video, method) and says what was not measured. When
   the tool or method changes, mark old figures as measured under the old one.

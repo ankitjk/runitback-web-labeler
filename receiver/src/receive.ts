@@ -12,10 +12,9 @@
 // acceptable is decided here, with the same code the page uses (src/core).
 
 import { SCHEMA_URL } from '../../src/core/project';
-import { checkHandle } from '../../src/core/handle';
 import { loadSchema, SchemaError } from '../../src/core/schema';
 import { checkSubmission, MAX_BYTES, SubmissionError, submissionPath } from '../../src/core/submission';
-import { KEY_MIN, makePass, PASS_MS, readPass } from './pass';
+import { handleFor, KEY_MIN, makePass, PASS_MS, readPass } from './pass';
 
 export interface Env {
   /** The Discord application's client id (not a secret). */
@@ -26,6 +25,8 @@ export interface Env {
   GITHUB_TOKEN?: string;
   /** A long random text that signs the passes. A secret: whoever has it can pass as anyone. */
   SESSION_KEY?: string;
+  /** A long random text that turns a Discord id into a handle. A secret, and never changed: changing it changes every handle. */
+  HANDLE_KEY?: string;
   /** The private repo that receives the files, as "owner/name". */
   SUBMISSIONS_REPO?: string;
   /** The page addresses Discord may send people back to, separated by commas. Only pages at these addresses may send. */
@@ -83,8 +84,8 @@ export async function receive(request: Request, env: Env, deps: Deps): Promise<R
     if (route !== '/signin' && route !== '/submit') throw new Refusal(404, 'There is nothing at this address.');
     if (request.method !== 'POST') throw new Refusal(405, 'This address takes POST only.');
     if (!allowed) throw new Refusal(403, 'This program only answers the labelling page.');
-    const { DISCORD_CLIENT_ID: client, DISCORD_GUILD_ID: guild, GITHUB_TOKEN: token, SUBMISSIONS_REPO: repo, SESSION_KEY: key } = env;
-    if (!client || !guild || !token || !repo || !/^[\w.-]+\/[\w.-]+$/.test(repo) || !key || key.length < KEY_MIN) {
+    const { DISCORD_CLIENT_ID: client, DISCORD_GUILD_ID: guild, GITHUB_TOKEN: token, SUBMISSIONS_REPO: repo, SESSION_KEY: key, HANDLE_KEY: handleKey } = env;
+    if (!client || !guild || !token || !repo || !/^[\w.-]+\/[\w.-]+$/.test(repo) || !key || key.length < KEY_MIN || !handleKey || handleKey.length < KEY_MIN || handleKey === key) {
       throw new Refusal(500, 'The receiving program is not set up yet. Tell the project.');
     }
 
@@ -121,21 +122,17 @@ export async function receive(request: Request, env: Env, deps: Deps): Promise<R
       const who = await deps.fetch(`${DISCORD}/users/@me`, asUser);
       const user = who.ok ? await json(who) : {};
       const id = user.id;
-      if (typeof id !== 'string' || !/^\d{5,25}$/.test(id) || typeof user.username !== 'string') throw new Refusal(502, 'Discord did not say who you are. Try again in a minute.');
+      if (typeof id !== 'string' || !/^\d{5,25}$/.test(id)) throw new Refusal(502, 'Discord did not say who you are. Try again in a minute.');
 
       const member = await deps.fetch(`${DISCORD}/users/@me/guilds/${encodeURIComponent(guild)}/member`, asUser);
       if (member.status === 429 || member.status >= 500) throw new Refusal(503, 'Discord is busy. Try again in a minute.');
       if (!member.ok) throw new Refusal(403, 'Only members of the project\'s Discord server can label. Join the server, then sign in again.');
 
-      // The username is written into public label files as the handle, so it must be one.
-      let username: string;
-      try {
-        username = checkHandle(user.username);
-      } catch {
-        throw new Refusal(422, `Your Discord username, ${JSON.stringify(user.username.slice(0, 60))}, cannot be written into a label file: a handle may hold letters, digits, "_", "-" and "." only. Change your username in Discord, then sign in again.`);
-      }
+      // Their handle is a code, not their name: nothing that identifies them goes into a public label file.
+      // The username Discord also sent is not used and not kept: the id is what says who they are.
+      const handle = await handleFor(id, handleKey);
       const exp = deps.now().getTime() + PASS_MS;
-      return answer(200, { ok: true, username, expires: new Date(exp).toISOString(), pass: await makePass({ id, username, exp }, key) });
+      return answer(200, { ok: true, handle, expires: new Date(exp).toISOString(), pass: await makePass({ id, handle, exp }, key) });
     }
 
     // ---- A label file ----
@@ -156,7 +153,7 @@ export async function receive(request: Request, env: Env, deps: Deps): Promise<R
     }
     let checked;
     try {
-      checked = checkSubmission(name, text, classes, sender.username);
+      checked = checkSubmission(name, text, classes, sender.handle);
     } catch (e) {
       if (e instanceof SubmissionError) throw new Refusal(422, e.message, e.problems);
       throw e;
@@ -168,7 +165,7 @@ export async function receive(request: Request, env: Env, deps: Deps): Promise<R
     const stored = await deps.fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
       method: 'PUT',
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': AGENT, 'X-GitHub-Api-Version': '2022-11-28' },
-      body: JSON.stringify({ message: `Labels for ${checked.videoId} from Discord user ${sender.username} (${sender.id})${handles}: ${checked.labels} label(s) in ${checked.games} game(s)`, content: base64(text) }),
+      body: JSON.stringify({ message: `Labels for ${checked.videoId} from Discord id ${sender.id} (${sender.handle})${handles}: ${checked.labels} label(s) in ${checked.games} game(s)`, content: base64(text) }),
     });
     if (stored.status !== 201) throw new Refusal(502, 'The file passed the checks but could not be stored. Nothing was kept: send it again in a minute, and save it to a file meanwhile.');
 

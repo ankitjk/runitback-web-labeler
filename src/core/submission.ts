@@ -40,7 +40,7 @@ function bytes(text: string): number {
 
 /**
  * Check the text of a file as it was sent. `classes` are the class ids of RunItBack's schema, and
- * `sender` is the handle of the person sending (their Discord username, which Discord vouched for).
+ * `sender` is the handle of the person sending (the code the receiving program made from the Discord account they signed in with).
  * Refused: a name that is not `<video id>.json`, text that is too long or not a label file,
  * a gold file (gold is not made through the page), a file with no label, a handle that could not
  * be one, a file in which no game is recorded as edited by the sender, and anything RunItBack's
@@ -81,9 +81,9 @@ export function checkSubmission(name: string, text: string, classes: string[], s
       if (!handles.includes(h)) handles.push(h);
     }
   }
-  // The sender's own name must be on the labels: it is the one handle in the file that was checked with Discord.
+  // The sender's own handle must be on the labels: it is the one handle in the file that a Discord sign-in stands behind.
   if (!handles.includes(sender)) {
-    throw new SubmissionError(`${name}: no game in it is recorded as labelled by you (${sender}). Labels you did not change yourself cannot be sent under your name`);
+    throw new SubmissionError(`${name}: no game in it carries your code (${sender}), so these labels do not count as yours yet. That is the case for labels made before you signed in, or opened from someone else's file. Change anything in them while signed in, then send again`);
   }
   return { videoId: named[1] ?? '', games: file.games.length, labels, handles };
 }

@@ -2,8 +2,9 @@
 // stand-in `fetch`. Nothing here touches the network. The schema is the made-up one.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { makePass, PASS_MS, readPass, type Signed } from '../receiver/src/pass';
+import { handleFor, makePass, PASS_MS, readPass, type Signed } from '../receiver/src/pass';
 import { receive, type Env } from '../receiver/src/receive';
+import { checkHandle } from '../src/core/handle';
 import { authorizeUrl, readCallback } from '../src/core/signin';
 import { checkSubmission, MAX_BYTES, SubmissionError, submissionPath } from '../src/core/submission';
 
@@ -14,13 +15,13 @@ const NAME = `${ID}.json`;
 const PAGE = 'https://labeller.example/app/';
 const file = (extra: Record<string, unknown> = {}, labels: unknown[] = [{ start_sec: 0, end_sec: 20, class: 'idle', source: 'human' }]) => ({
   video_id: ID, video_path: `https://www.youtube.com/watch?v=${ID}`, format: 1, duration_sec: 100, ...extra,
-  games: [{ game_number: 1, start_sec: 0, end_sec: 100, labels, course: 'main', mode: 'youtube', labelled_by: ['ada', 'ada.l'] }],
+  games: [{ game_number: 1, start_sec: 0, end_sec: 100, labels, course: 'main', mode: 'youtube', labelled_by: ['ada'] }],
 });
 const text = (f: unknown = file()) => `${JSON.stringify(f, null, 2)}\n`;
 
 describe('checking a file that was sent', () => {
   it('takes a labelled file and says what is in it', () => {
-    expect(checkSubmission(NAME, text(), classes, 'ada')).toEqual({ videoId: ID, games: 1, labels: 1, handles: ['ada', 'ada.l'] });
+    expect(checkSubmission(NAME, text(), classes, 'ada')).toEqual({ videoId: ID, games: 1, labels: 1, handles: ['ada'] });
   });
 
   it.each([
@@ -48,9 +49,9 @@ describe('checking a file that was sent', () => {
   });
 
   it('refuses a file that does not carry the sender\'s handle, or carries something that is not a handle', () => {
-    expect(() => checkSubmission(NAME, text(), classes, 'grace')).toThrow(/no game in it is recorded as labelled by you \(grace\)/);
+    expect(() => checkSubmission(NAME, text(), classes, 'grace')).toThrow(/no game in it carries your code \(grace\)/);
     const withBy = (by: unknown[]) => text({ ...file(), games: [{ ...file().games[0], labelled_by: by }] });
-    expect(() => checkSubmission(NAME, withBy([]), classes, 'ada')).toThrow(/labelled by you/);
+    expect(() => checkSubmission(NAME, withBy([]), classes, 'ada')).toThrow(/carries your code/);
     for (const bad of ['ada\ncloses someone/repo#1', 'a b', 'x'.repeat(41), 5, '']) {
       expect(() => checkSubmission(NAME, withBy(['ada', bad]), classes, 'ada')).toThrow(/is not a handle/);
     }
@@ -84,8 +85,10 @@ describe('the sign-in address', () => {
 
 describe('the receiving program', () => {
   const KEY = 'k'.repeat(40);
+  const HKEY = 'h'.repeat(40);
+  const DISCORD_ID = '123456789012345678';
   const env: Env = {
-    DISCORD_CLIENT_ID: '42', DISCORD_GUILD_ID: '777', GITHUB_TOKEN: 'gh-secret', SUBMISSIONS_REPO: 'someone/submissions', SESSION_KEY: KEY,
+    DISCORD_CLIENT_ID: '42', DISCORD_GUILD_ID: '777', GITHUB_TOKEN: 'gh-secret', SUBMISSIONS_REPO: 'someone/submissions', SESSION_KEY: KEY, HANDLE_KEY: HKEY,
     ALLOWED_REDIRECTS: `${PAGE}, http://localhost:5173/, not an address`, SCHEMA_URL: 'https://schema.example/schema.json',
   };
   const NOW = Date.parse('2026-12-03T09:45:07.000Z');
@@ -122,23 +125,29 @@ describe('the receiving program', () => {
   };
   const grant = { code: 'one-time', verifier: 'v3rifier', redirect: PAGE };
   const signIn = (body: Record<string, unknown> = {}, w = world(), init = {}) => run(post('/signin', { ...grant, ...body }, init), w);
-  const aPass = async (who: Partial<Signed> = {}) => makePass({ id: '123456789012345678', username: 'ada.l', exp: NOW + PASS_MS, ...who }, KEY);
-  const submit = async (body: Record<string, unknown> = {}, w = world(), init = {}) => run(post('/submit', { name: NAME, text: text(), pass: await aPass(), ...body }, init), w);
+  const aPass = async (who: Partial<Signed> = {}) => makePass({ id: DISCORD_ID, handle: await handleFor(DISCORD_ID, HKEY), exp: NOW + PASS_MS, ...who }, KEY);
+  /** A file labelled by the signed-in person: their handle is on it. */
+  const mine = async (f: Record<string, unknown> = file()) => text({ ...f, games: [{ ...(f.games as Record<string, unknown>[])[0], labelled_by: ['ada', await handleFor(DISCORD_ID, HKEY)] }] });
+  const submit = async (body: Record<string, unknown> = {}, w = world(), init = {}) => run(post('/submit', { name: NAME, text: await mine(), pass: await aPass(), ...body }, init), w);
 
   describe('signing in', () => {
-    it('gives a member a pass for a week, in their Discord username', async () => {
+    it('gives a member a pass for a week, under a code that is not their name', async () => {
       const { status, body, headers, calls } = await signIn();
+      const handle = await handleFor(DISCORD_ID, HKEY);
       expect(status).toBe(200);
-      expect(body).toMatchObject({ ok: true, username: 'ada.l', expires: new Date(NOW + PASS_MS).toISOString() });
+      expect(body).toMatchObject({ ok: true, handle, expires: new Date(NOW + PASS_MS).toISOString() });
       expect(PASS_MS).toBe(7 * 24 * 60 * 60 * 1000);
       expect(headers.get('Access-Control-Allow-Origin')).toBe('https://labeller.example');
-      expect(await readPass(String(body?.pass), KEY, NOW)).toEqual({ id: '123456789012345678', username: 'ada.l', exp: NOW + PASS_MS });
+      expect(await readPass(String(body?.pass), KEY, NOW)).toEqual({ id: DISCORD_ID, handle, exp: NOW + PASS_MS });
+      // The username Discord sent is nowhere in the answer, readable or inside the pass.
+      const inside = Buffer.from(String(body?.pass).split('.')[0]!, 'base64url').toString('utf8');
+      expect(JSON.stringify(body) + inside).not.toMatch(/ada\.l|Ada/);
       // The code is traded with the verifier and no secret; the token goes only to Discord and is not in the answer.
       const trade = calls.find((c) => c.url.endsWith('/oauth2/token'))!;
       expect(Object.fromEntries(new URLSearchParams(String(trade.init?.body)))).toEqual({ client_id: '42', grant_type: 'authorization_code', code: 'one-time', redirect_uri: PAGE, code_verifier: 'v3rifier' });
       for (const c of calls.filter((x) => x.url.includes('discord.com/api/v10/users'))) expect((c.init?.headers as Record<string, string>).Authorization).toBe('Bearer user-token');
       expect(calls.map((c) => c.url)).toEqual(['https://discord.com/api/v10/oauth2/token', 'https://discord.com/api/v10/users/@me', 'https://discord.com/api/v10/users/@me/guilds/777/member']);
-      expect(JSON.stringify(body)).not.toMatch(/user-token|gh-secret|kkkk/);
+      expect(JSON.stringify(body)).not.toMatch(/user-token|gh-secret|kkkk|hhhh/);
     });
 
     it.each([
@@ -146,8 +155,6 @@ describe('the receiving program', () => {
       ['a code Discord does not accept', { '/oauth2/token': () => new Response('{"error":"invalid_grant"}', { status: 400 }) }, 401, /did not accept the sign-in/],
       ['an answer from Discord with no user in it', { '/users/@me': () => new Response('{}', { status: 200 }) }, 502, /did not say who you are/],
       ['Discord being busy', { '/users/@me/guilds/777/member': () => new Response('{}', { status: 429 }) }, 503, /busy/],
-      ['a username that cannot be a handle', { '/users/@me': () => new Response(JSON.stringify({ id: '123456789012345678', username: 'Ada Lovelace#1234' }), { status: 200 }) }, 422, /cannot be written into a label file/],
-      ['a username that is an email address', { '/users/@me': () => new Response(JSON.stringify({ id: '123456789012345678', username: 'ada@example.com' }), { status: 200 }) }, 422, /cannot be written/],
     ])('gives no pass to %s', async (_what, over, status, message) => {
       const out = await signIn({}, world(over as Record<string, () => Response>));
       expect(out.status).toBe(status);
@@ -164,6 +171,27 @@ describe('the receiving program', () => {
     });
   });
 
+  describe('the handle', () => {
+    it('is a code: the same for the same account, different for another, and a handle', async () => {
+      const handle = await handleFor(DISCORD_ID, HKEY);
+      expect(handle).toMatch(/^rib-[a-z2-7]{10}$/);
+      expect(checkHandle(handle)).toBe(handle);
+      expect(await handleFor(DISCORD_ID, HKEY)).toBe(handle);
+      expect(await handleFor('123456789012345679', HKEY)).not.toBe(handle);
+      // Without the key it cannot be made, so it cannot be matched to an account by trying ids.
+      expect(await handleFor(DISCORD_ID, 'x'.repeat(40))).not.toBe(handle);
+      expect(handle).not.toContain(DISCORD_ID.slice(0, 6));
+    });
+
+    it('does not depend on the username, which may be anything', async () => {
+      const odd = await signIn({}, world({ '/users/@me': () => new Response(JSON.stringify({ id: DISCORD_ID, username: 'Ada Lovelace@example.com' }), { status: 200 }) }));
+      expect(odd.status).toBe(200);
+      expect(odd.body?.handle).toBe(await handleFor(DISCORD_ID, HKEY));
+      const none = await signIn({}, world({ '/users/@me': () => new Response(JSON.stringify({ id: DISCORD_ID }), { status: 200 }) }));
+      expect(none.body?.handle).toBe(await handleFor(DISCORD_ID, HKEY));
+    });
+  });
+
   describe('a pass', () => {
     it('is refused when it has run out, was changed, or was signed with another key', async () => {
       const pass = await aPass();
@@ -171,7 +199,7 @@ describe('the receiving program', () => {
       expect(await readPass(pass, KEY, NOW + PASS_MS)).toBeNull();
       expect(await readPass(pass, 'x'.repeat(40), NOW)).toBeNull();
       const [payload, signature] = pass.split('.') as [string, string];
-      const forged = Buffer.from(JSON.stringify({ id: '999999999999999999', username: 'someone.else', exp: NOW + PASS_MS })).toString('base64url');
+      const forged = Buffer.from(JSON.stringify({ id: '999999999999999999', handle: 'rib-aaaaaaaaaa', exp: NOW + PASS_MS })).toString('base64url');
       expect(await readPass(`${forged}.${signature}`, KEY, NOW)).toBeNull();
       expect(await readPass(`${payload}.${signature.slice(0, -2)}AA`, KEY, NOW)).toBeNull();
       for (const junk of ['', 'a.b.c', 'no-dot', `${payload}.`, '!!!.???']) expect(await readPass(junk, KEY, NOW)).toBeNull();
@@ -189,13 +217,14 @@ describe('the receiving program', () => {
       expect(put.init?.method).toBe('PUT');
       expect((put.init?.headers as Record<string, string>).Authorization).toBe('Bearer gh-secret');
       const stored = JSON.parse(String(put.init?.body)) as { message: string; content: string };
-      expect(Buffer.from(stored.content, 'base64').toString('utf8')).toBe(text());
-      expect(stored.message).toBe(`Labels for ${ID} from Discord user ada.l (123456789012345678), handle(s) ada, ada.l: 1 label(s) in 1 game(s)`);
+      const handle = await handleFor(DISCORD_ID, HKEY);
+      expect(Buffer.from(stored.content, 'base64').toString('utf8')).toBe(await mine());
+      expect(stored.message).toBe(`Labels for ${ID} from Discord id ${DISCORD_ID} (${handle}), handle(s) ada, ${handle}: 1 label(s) in 1 game(s)`);
       expect(JSON.stringify(body)).not.toMatch(/gh-secret|submissions\//);
     });
 
     it('is not stored without a good pass', async () => {
-      for (const pass of ['', 'made.up', await makePass({ id: '123456789012345678', username: 'ada.l', exp: NOW - 1 }, KEY), await makePass({ id: '1', username: 'x', exp: NOW + 1000 }, 'another key, long enough to be one')]) {
+      for (const pass of ['', 'made.up', await makePass({ id: DISCORD_ID, handle: 'rib-aaaaaaaaaa', exp: NOW - 1 }, KEY), await makePass({ id: '1', handle: 'x', exp: NOW + 1000 }, 'another key, long enough to be one')]) {
         const out = await submit({ pass });
         expect(out.status).toBe(401);
         expect(String(out.body?.error)).toMatch(/sign in again/i);
@@ -205,7 +234,7 @@ describe('the receiving program', () => {
     });
 
     it('is not stored when RunItBack would refuse it, and the reasons are given', async () => {
-      const bad = text(file({}, [{ start_sec: 0, end_sec: 20, class: 'flying' }]));
+      const bad = await mine(file({}, [{ start_sec: 0, end_sec: 20, class: 'flying' }]));
       const { status, body, calls } = await submit({ text: bad });
       expect(status).toBe(422);
       expect((body?.problems as { code: string }[]).map((p) => p.code)).toEqual(['class_not_in_schema']);
@@ -236,10 +265,11 @@ describe('the receiving program', () => {
     });
   });
 
-  it('does not take a file sent under a name that is not on it', async () => {
-    const out = await submit({ pass: await aPass({ username: 'grace' }) });
+  it('does not take a file that does not carry the sender\'s code', async () => {
+    const out = await submit({ pass: await aPass({ handle: 'rib-someoneelse' }) });
     expect(out.status).toBe(422);
-    expect(String(out.body?.error)).toMatch(/labelled by you \(grace\)/);
+    expect(String(out.body?.error)).toMatch(/carries your code \(rib-someoneelse\)/);
+    expect((await submit({ text: text() })).status).toBe(422); // a file with only a typed handle on it
     expect(out.calls.some((c) => c.url.includes('api.github.com'))).toBe(false);
   });
 
@@ -264,13 +294,15 @@ describe('the receiving program', () => {
   });
 
   it('refuses to work until it is set up, and hides its own failures', async () => {
-    for (const missing of ['DISCORD_CLIENT_ID', 'DISCORD_GUILD_ID', 'GITHUB_TOKEN', 'SUBMISSIONS_REPO', 'SESSION_KEY'] as const) {
-      for (const out of [await run(post('/signin', grant), world(), { ...env, [missing]: '' }), await run(post('/submit', { name: NAME, text: text(), pass: await aPass() }), world(), { ...env, [missing]: '' })]) {
+    for (const missing of ['DISCORD_CLIENT_ID', 'DISCORD_GUILD_ID', 'GITHUB_TOKEN', 'SUBMISSIONS_REPO', 'SESSION_KEY', 'HANDLE_KEY'] as const) {
+      for (const out of [await run(post('/signin', grant), world(), { ...env, [missing]: '' }), await run(post('/submit', { name: NAME, text: await mine(), pass: await aPass() }), world(), { ...env, [missing]: '' })]) {
         expect(out.status).toBe(500);
         expect(out.calls).toHaveLength(0);
       }
     }
     expect((await run(post('/signin', grant), world(), { ...env, SESSION_KEY: 'too short' })).status).toBe(500);
+    expect((await run(post('/signin', grant), world(), { ...env, HANDLE_KEY: 'too short' })).status).toBe(500);
+    expect((await run(post('/signin', grant), world(), { ...env, HANDLE_KEY: KEY })).status).toBe(500); // the two keys must differ
     const broken = world();
     broken.deps.fetch = async () => { throw new Error('secret detail gh-secret'); };
     const out = await run(post('/signin', grant), broken);

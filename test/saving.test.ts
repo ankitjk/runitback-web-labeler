@@ -2,7 +2,7 @@
 // opened, the handle, and the copy kept in the browser.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { clearAll, fileName, fileText, forget, HANDLE_KEY, keep, kept, keptAt, keptText, keptVideos, sameFile, type ListedStore } from '../src/core/autosave';
+import { clearAll, fileName, fileText, forget, TYPED_HANDLE_KEY, keep, kept, keptAt, keptText, keptVideos, sameFile, type ListedStore } from '../src/core/autosave';
 import { loadFile, LoadError, type LabelFile } from '../src/core/file';
 import { checkHandle, HandleError } from '../src/core/handle';
 import { loadSchema } from '../src/core/schema';
@@ -264,7 +264,7 @@ describe('the copy kept in the browser', () => {
     const store = memory();
     keep(store, loaded(), '2026-12-01T10:00:00.000Z', false);
     store.setItem('runitback-web-labeler:labels:zzzzzzzzzzz', 'damaged'); // a copy that cannot be read is cleared too
-    store.setItem(HANDLE_KEY, 'ada');
+    store.setItem(TYPED_HANDLE_KEY, 'ada');
     store.setItem('another-site:labels:abcDEF12345', 'theirs');
     store.setItem('web-labeler:handle', 'old name, not ours any more');
     expect(keptVideos(store)).toEqual([ID, 'zzzzzzzzzzz']);
