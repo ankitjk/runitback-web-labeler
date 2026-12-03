@@ -1,0 +1,13 @@
+// The receiving program's settings for Cloudflare. See receiver/README.md.
+{
+  "name": "runitback-labels",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  // Nothing here is secret. The Discord server's id and the GitHub token are
+  // set with `wrangler secret put`, so they are not in this public repo.
+  "vars": {
+    "DISCORD_CLIENT_ID": "1577958302288191549",
+    "SUBMISSIONS_REPO": "ankitjk/runitback-label-submissions",
+    "ALLOWED_REDIRECTS": "https://ankitjk.github.io/runitback-web-labeler/"
+  }
+}

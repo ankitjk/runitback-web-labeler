@@ -34,6 +34,17 @@ labelling starts**, never written in this code.
 - **Videos are never hosted by us.**
 - **Each game records its mode and the handles of the people who edited it.**
   Never an email or a real name: the files are public.
+  Once the receiving program is on (the owner's decisions, 2026-12-03), a
+  labeller signs in with Discord before labelling, and the handle is a code
+  the receiving program makes from their Discord id with a secret key
+  (`rib-` and ten characters): the same for the same account. Nothing
+  public ties it to the account; only the private record of what was sent
+  holds the code and the Discord id together. The Discord username is not kept
+  anywhere: not in a label file, the pass, the browser or the stored
+  record. The Discord id is kept privately, with each file sent. Discord is
+  never asked for an email address. Until the receiving program is on, and
+  when a developer runs the page without one, the handle is a made-up name
+  the person types.
   The exact fields (`mode`, `labelled_by`, `youtube_quality`, and `video_path`
   in a file this tool creates) are in the format's README, under "Written by
   the web labeller".
@@ -104,10 +115,21 @@ it is at `~/Projects/RunItBack`.
 - **Rules are enforced in code, with a test**, not only written here. Examples:
   refusing gold in YouTube mode, keeping unknown fields, writing `mode` and
   `labelled_by`.
-- **The page talks to two outside places only:** YouTube (the embedded player)
-  and the host of the schema (`raw.githubusercontent.com` for RunItBack's
-  schema and its example images, or the host a link's `?schema=` names). No analytics, no tracking, no fonts or scripts from other hosts.
-  Label files stay in the user's browser until the user saves them.
+- **The page talks to four outside places only** (two until 2026-12-03, when
+  the owner accepted the other two): YouTube (the embedded player); the host
+  of the schema (`raw.githubusercontent.com` for RunItBack's schema and its
+  example images, or the host a link's `?schema=` names); Discord, which the
+  person is sent to in a small window to sign in; and the receiving program
+  (`receiver/`, at `RECEIVER_URL`), which checks the sign-in and takes
+  finished labels. No analytics, no tracking, no fonts or scripts from other hosts.
+  Label files stay in the user's browser until the user saves them or sends
+  them with "Complete".
+- **The receiving program trusts nothing the page says.** Who a person is
+  comes from Discord, and a file is checked again there with the same
+  `src/core` code. Its secrets (the GitHub token, the key that signs passes,
+  the key that makes handles, the Discord server's id) are set at Cloudflare
+  and never written in this repo or pasted into a chat. The key that makes
+  handles is never changed: changing it changes everyone's handle.
 - **Measure before claiming.** Every figure in a doc carries its conditions
   (date, browser, mode, video, method) and says what was not measured. When
   the tool or method changes, mark old figures as measured under the old one.
@@ -151,6 +173,7 @@ for a confirmed false alarm.
 | `test/` | The case runner, the copied cases with RunItBack's schema (`label_format/`), and a made-up schema for the other tests (`fixtures/schema.json`) |
 | `src/core/` (more) | `project.ts` names the project and its schema address. `session.ts` is the editing behaviour: every key press is one function there, and it records `mode` and `labelled_by` on each game it changes and checks a file before opening it (`openSession`). `guard.ts` decides what to do when YouTube's player shows another video. `importCheck.ts` holds RunItBack's checks before it imports a file. `autosave.ts` is the copy kept in the browser and the text of a saved file, `handle.ts` checks a handle. `markdown.ts` reads a schema's Markdown into data, `youtube.ts` reads a YouTube address |
 | `src/ui/` | The page (Preact). `Setup.tsx` is the first screen, `Labeler.tsx` the labelling screen, `players.ts` the two video sources behind the tool's own controls, `storage.ts` the browser's storage, `download.ts` hands a file to the browser, `strip.ts` draws the segment strips, `Markdown.tsx` shows a schema's Markdown as elements (never as HTML text) |
+| `receiver/` | The receiving program, a Cloudflare Worker that is not part of the built site: `receive.ts` is all its logic (sign-in and taking a label file), `pass.ts` signs and reads passes, `wrangler.jsonc` its settings, `README.md` how to set it up. It imports `src/core`. Tested by `test/receiver.test.ts` with stand-ins for Discord and GitHub |
 | `public/` | The page's icon, in two sizes, made from an image the owner supplied. Copied into the built site as it is |
 | `measure/` | The timing measurement: a standalone page and a Python script, not part of the built site |
 | `scripts/` | The key scan, git hooks and the case sync script |
@@ -193,6 +216,14 @@ RunItBack and runitback-labeler have more process than this; do not assume
 their hooks or skills exist here.
 
 ## Not set up yet (as of 2026-12-03)
+
+Signing in with Discord and sending labels ("Complete") are written but off:
+`RECEIVER_URL` in `src/core/project.ts` is empty, so the public page still
+asks for a typed handle and has no "Complete" button. The receiving program
+has never been deployed, and nothing has been run against the real Discord,
+GitHub or Cloudflare (only stand-ins). The `wrangler` commands in
+`receiver/README.md` were not run. When it is turned on, the typed-handle
+path stays only for a developer running the page without a receiving program.
 
 The labelling screen works in both modes and saves: a downloaded file, a copy
 kept in the browser, the handle, `mode`, `labelled_by`, and the refusals when

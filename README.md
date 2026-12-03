@@ -98,7 +98,9 @@ known to have used it.
   it is not a label file until it is repaired by hand.
 - You choose a handle on the first screen. It is written on every group you
   edit, with whether you labelled on YouTube or on a local file. Label files
-  are public, so use a made-up name; an email address is refused.
+  are public, so use a made-up name; an email address is refused. (Once
+  signing in is turned on, the handle is a code made for you instead: see
+  "Signing in and sending labels".)
 - A label file is refused, with the reason, when it is for another video,
   uses a class the schema does not have, holds an email address as a handle,
   is a gold file opened on the YouTube player, or states a video length more
@@ -110,6 +112,55 @@ known to have used it.
 - On a local file, when the browser cannot measure the frame rate, you must
   choose it before the first label. On YouTube it is a setting you choose,
   shown with a warning, and it is not written into the file.
+
+## Signing in and sending labels
+
+**Written, tested with stand-ins, and not turned on** (as of 2026-12-03). The
+public page does not show any of this until the receiving program is
+deployed and its address is set in `src/core/project.ts`.
+
+- **Sign in with Discord first.** The first screen then starts with one
+  button. Only a member of RunItBack's Discord server can sign in or send
+  labels (the receiving program checks; the page alone could be worked
+  around, which gets as far as labelling but not sending).
+- **Your handle is a code, not your name.** Label files are public, so
+  nothing that identifies you is written into them. Your labels carry a
+  code such as `rib-4k7q2m9xab`, made from your Discord account with a key
+  only the receiving program holds. It is the same every time you sign in.
+  Only RunItBack can match it to your account: the code and your Discord id
+  sit together in its private record of what was sent, and nowhere public.
+  Your Discord
+  username is not kept anywhere. Your Discord id is kept, privately, with
+  each file you send, so RunItBack knows who sent it. Your email address is
+  not asked for. The page says all this before you sign in.
+- **The sign-in happens in a small window** and is remembered in the browser
+  for 7 days. The page never holds a Discord token: a separate small program,
+  the receiving program ([receiver/](receiver/README.md)), checks the sign-in
+  with Discord and gives the page a pass.
+- **Complete** on the labelling screen sends the labels. It refuses while a
+  label is open or while RunItBack's import would refuse the file, shows how
+  much of each game is unlabelled, and says "received" only when the
+  receiving program answers that it stored the file. Received is not the
+  same as used: RunItBack compares the labels with its own copy of the
+  video before using them, which the receiving program cannot do, and the
+  page says so. Each send is kept; nothing is replaced. Saving to a file still
+  works as before. Labels only
+  count as yours, and can only be sent, once at least one game carries your
+  code: labels made before you signed in, or opened from someone else's
+  file, need any change made while signed in first.
+- **The receiving program checks everything again** and stores an accepted
+  file in a private repo under the sender's Discord id. What it refuses and
+  its known limits are in its README.
+
+Tried on a built page in headless Chrome 158 on macOS (the run described is
+the last one, made after the handle became a code; 2026-12-03,
+video `XUkRx6CpL04`, a local video file), with a stand-in receiving program
+on the same machine running the real code, and Discord and GitHub played by
+the script: a non-member refused, a refusal at Discord, a member signed in,
+the code written as the handle, a file received and stored with the same
+text as the kept copy, a pass that is not valid refused, and signing out.
+**Not tried:** the real Discord, GitHub or Cloudflare, a normal browser, or a
+person.
 
 ## Plan
 
