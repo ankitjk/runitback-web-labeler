@@ -234,17 +234,17 @@ Changed on 2026-12-03, after the owner found the stage easy to forget and
 the explanations small in the side column:
 
 - **What the schema sets once for each game has its own panel,** at the top
-  of the right column, under "Game 1 of 3". Today RunItBack's schema has
-  one such value, the stage. One that still has the schema's default, which
+  of the right column, under "Game 1 of 3". RunItBack's schema has
+  three such values: the stage and each player's character. One that still has the schema's default, which
   is what a new game starts with, is outlined, with a line under it
   ("Remember to set the stage of this game.", or "Remember to set these
   for this game." when there are several). "Complete" lists them for
-  every game before sending. It reminds and refuses nothing: the default
-  can be the right answer.
+  every game before sending. For a value the schema does not require, this
+  reminds and refuses nothing: the default can be the right answer.
 - **A value the schema marks as required must be set before sending.**
-  Decided on 2026-12-03, after the reminder was built, and written for
-  RunItBack's schema once it requires the stage and both characters (its
-  pull request, not merged when this was written). In a game that has at
+  Decided on 2026-12-03, after the reminder was built, and switched on by
+  RunItBack's schema, which requires the stage and both characters since
+  its commit `e38a0e8` (2026-12-03). In a game that has at
   least one label, a required value still at its default stops "Complete":
   the window names the game and the value and offers no "Send". The
   receiving program refuses the same file. "Save file" and the copy kept in
@@ -257,9 +257,9 @@ the explanations small in the side column:
   than 12 choices opens with a box to type in; names that start with what
   was typed come first, and once something is typed Enter takes the first. This is for the
   characters of each game, which the owner wants recorded so games can be
-  counted by character. They are not in RunItBack's schema yet: RunItBack
-  was asked on 2026-12-03 and has them in a pull request, and until its
-  schema has them the page shows none.
+  counted by character. RunItBack's schema has them since its commit
+  `e38a0e8` (2026-12-03): 87 choices for each player, "Unknown" among
+  them.
 - **When the right column is too short for everything, the list of keys
   gives way first** and scrolls, so the classes stay readable with three
   values in the panel.
@@ -289,9 +289,12 @@ browser: with one label and nothing set, "Complete" listed the stage and
 both characters for game 1 and offered no "Send", while "Save file" still
 started a download; with all three set, "Send" was offered. RunItBack's
 seven new import cases were run against this repo's check from that
-branch on the same day and passed; they are not in the copy here until its pull request
-is merged. Not tried there: a real send, and the receiving program's
-refusal other than in its tests. Not
+branch on the same day and passed; they are in the copy here since the sync to `e38a0e8`. After RunItBack
+merged, on 2026-12-03, the same script was run once more against RunItBack's published
+schema, with a local build of this repo's `main` and nothing put in its
+place, and gave the same results. Not tried there: a real send, the
+receiving program's refusal other than in its tests, and the published
+page itself, which needs a real sign-in to label. Not
 tried: any of it by a person, and a smaller window.
 
 ## Videos that are not to be labelled
