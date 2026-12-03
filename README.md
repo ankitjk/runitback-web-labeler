@@ -64,7 +64,7 @@ known to have used it.
   stop at 210 s in the second, both modes opened on that frame in game 2
   (a local file once, YouTube twice). By hand, the owner reports that
   continuing from the kept copy works in both modes (2026-12-03, Brave
-  1.98.60 on macOS). The jump key and button were not tried by
+  1.98.60 on macOS, at the public address). The jump key and button were not tried by
   hand.
 - **Download the kept copy** on the first screen saves that copy's labels
   as a label file, without opening or checking them. It is the way to get
@@ -142,7 +142,7 @@ Chrome on 2026-12-02, with a file holding an overlap and no frame rate.
   stop the click itself. Tried once, in headless Chrome 158 on 2026-12-01,
   by telling the player from a script to load another video. A real click on
   the "More videos" panel, tried by the owner (2026-12-03, Brave 1.98.60 on
-  macOS), opened the other video on YouTube in a new tab and did not appear
+  macOS, at the public address), opened the other video on YouTube in a new tab and did not appear
   to change the video in the page's player. So the player was not seen to
   move to another video from that panel, and the click did not put the
   check above to work: it is still tried by script only. The page sets the player's `rel=0`, which YouTube documents as
