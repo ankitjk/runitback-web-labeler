@@ -40,7 +40,10 @@ not been tried at the public address, and nobody has labelled a video there.
   file, the video starts paused where their first unlabelled part starts
   (unless that is the start of the video). **Next unlabelled** (or Shift+→)
   jumps to where the next unlabelled part starts; when none starts after
-  the playhead it goes back to the first. It changes no label, and it is
+  the playhead it goes back to the first. From inside an unlabelled part
+  the first press goes to that part's start, so the hole a deleted label
+  leaves is reached first (that rule was tried once, with a local file,
+  not on YouTube). It changes no label, and it is
   refused while a label is open or a mark is set. A part shorter than half
   a frame is not counted. Tried on the built page in headless Chrome 158 on
   macOS (2026-12-03, a link with `fps=60`, video `XUkRx6CpL04`, labels that

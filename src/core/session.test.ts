@@ -258,9 +258,39 @@ describe('jumping to the next unlabelled part', () => {
   });
 
   it('goes back to the first part, and says when it is the only one', () => {
-    expect(jump(some(), 50)).toMatchObject({ time: 10, session: { message: 'No unlabelled part starts after here. Back at the first one, 10.000s.' } });
+    expect(jump(some(), 30)).toMatchObject({ time: 10, session: { message: 'No unlabelled part starts after here. Back at the first one, 10.000s.' } });
     const one = close(pressClass(fresh(), 'a', 0), 10);
     expect(jump(one, 10 - frame)).toMatchObject({ time: 10, session: { message: 'This is where the only unlabelled part starts, 10.000s.' } });
+  });
+
+  it('goes to the start of the unlabelled part the playhead is inside, then on to the next', () => {
+    expect(jump(some(), 15)).toMatchObject({ time: 10, session: { message: 'At 10.000s, where this unlabelled part starts.' } });
+    expect(jump(some(), 10).time).toBe(30);
+    expect(jump(some(), 50).time).toBe(30); // in the last part: its start, not back to the first part
+    expect(jump(some(), 30).time).toBe(10);
+  });
+
+  it('reaches the hole a deleted label leaves, though another part starts later', () => {
+    // Labels 0-10 and 20-30; the playhead is at 5, inside the first, which is then deleted.
+    const s = removeTarget(follow(some(), 5, 'round'), 5);
+    expect(labels(s)).toEqual([[20, 30, 'b']]);
+    expect(jump(s, 5)).toMatchObject({ time: 0, session: { file: s.file } });
+    expect(jump(s, 0).time).toBe(30);
+  });
+
+  it('moves on through two parts that touch where a group ends, though the player lands a frame early', () => {
+    // Group 1 is 0-50 with a label 0-10; group 2 is 50-100 with a label 60-70. Unlabelled: 10-50, 50-60, 70-100.
+    let s = startNextGroup(close(pressClass(fresh(), 'a', 0), 10), 50, 100, [course], 'round');
+    s = close(pressClass(s, 'b', 60), 70);
+    expect(jump(s, 10).time).toBe(50);
+    expect(jump(s, 50).time).toBe(70);
+    expect(jump(s, 50 - frame).time).toBe(70);
+    expect(jump(s, 70 - frame).time).toBe(10); // none starts later: back to the first
+    expect(jump(s, 55).time).toBe(50);
+  });
+
+  it('counts the very end of the video as inside the last part', () => {
+    expect(jump(some(), 100)).toMatchObject({ time: 30, session: { message: 'At 30.000s, where this unlabelled part starts.' } });
   });
 
   it('does not jump when nothing is unlabelled', () => {
