@@ -89,7 +89,7 @@ export function Guide({ schema, canSend = receiver !== '', onClose }: { schema?:
           <li><b>Next unlabelled</b> jumps to the next part you have not labelled yet.</li>
           {canSend
             ? <li>When the whole video is labelled, press <b>Complete</b>, then <b>Send</b>.</li>
-            : <li>When the whole video is labelled, press <b>Save file</b>.</li>}
+            : <li>When the whole video is labelled, press <b>Download current labels</b>.</li>}
           <li>
             You can stop at any time: press <kbd>E</kbd> first. Your work is kept in this browser, and <b>Continue</b> on the
             first screen brings you back to where you stopped.

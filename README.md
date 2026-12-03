@@ -40,7 +40,8 @@ with a throwaway script. Nothing in the page can mark a file gold yet.
 
 ## Saving
 
-- **Save file** (or Ctrl+S) downloads the labels as `<video id>.json`. A web
+- **Download current labels** (or Ctrl+S; named "Save file" until
+  2026-12-03) downloads the labels as `<video id>.json`. A web
   page cannot write to your disk on its own, so the browser downloads the
   file each time, and the page cannot tell whether a download arrived. The
   file must keep its name; if the browser gave a repeat download another
@@ -48,7 +49,7 @@ with a throwaway script. Nothing in the page can mark a file gold yet.
 - After every change a copy is also kept in the browser's own storage, on
   your computer. The first screen lists every video with a kept copy under
   "Continue where you left off": one click on **Continue** opens that video
-  on YouTube with its labels, and **Download labels** saves them as a file.
+  on YouTube with its labels, and **Download current labels** saves them as a file.
   A row shows the video's title once the video has been open on YouTube
   with labels kept: YouTube's player gives the title, through a call that
   is not in YouTube's documentation, so a row falls back to the video's
@@ -247,7 +248,7 @@ the explanations small in the side column:
   its commit `e38a0e8` (2026-12-03). In a game that has at
   least one label, a required value still at its default stops "Complete":
   the window names the game and the value and offers no "Send". The
-  receiving program refuses the same file. "Save file" and the copy kept in
+  receiving program refuses the same file. "Download current labels" and the copy kept in
   the browser are never stopped, so work in progress is not blocked. A
   value that is not required keeps the reminder. The check is the page's
   copy of RunItBack's import check, which gains two reasons:
@@ -269,6 +270,12 @@ the explanations small in the side column:
 - **"How to label" is an outlined button** on both screens.
 - **The labelling screen no longer shows the labeller's code.** It is on
   the first screen, and in the "Complete" window before sending.
+- **The top bar names the video by its title,** where it used to show the
+  video's id: the title YouTube's player gives, or the one kept with a
+  video that is continued. A local video file has no title, so its id
+  still shows. On a page that can send,
+  "Complete" is the highlighted button; where it cannot, the download
+  button is.
 
 Tried once in headless Chrome 158 on macOS (2026-12-03, a build served
 locally with a stand-in for the receiving program and a made-up sign-in,
@@ -286,7 +293,7 @@ window of 1700 by 1013 pixels, 12 of the 14 classes showed without
 scrolling. The refusal was tried once more in the same conditions, with
 that branch's schema put in place of the published one inside the test
 browser: with one label and nothing set, "Complete" listed the stage and
-both characters for game 1 and offered no "Send", while "Save file" still
+both characters for game 1 and offered no "Send", while "Save file" (the button's name then) still
 started a download; with all three set, "Send" was offered. RunItBack's
 seven new import cases were run against this repo's check from that
 branch on the same day and passed; they are in the copy here since the sync to `e38a0e8`. After RunItBack
@@ -313,7 +320,7 @@ This applies to everyone, signed in or not.
 - **A kept copy of a listed video cannot be continued** either. That happens
   when a video is put on the list after you started it, for example once
   your own labels for it are imported. The labels stay in the browser, and
-  "Download labels" still saves them; the page says so when it refuses.
+  "Download current labels" still saves them; the page says so when it refuses.
 - **The list is read under any schema,** including one a link names with
   `?schema=`.
 - **When you are signed in,** the page also asks the receiving program, which
@@ -371,7 +378,7 @@ browser, or a person.
 ## Before a file is sent
 
 **Check file** lists what RunItBack's import would refuse in the labels as
-they are now, and Save says when there is something on that list. The code
+they are now, and the download says when there is something on that list. The code
 behind it is a port of RunItBack's own checks (`tools/import_labels.py`
 there), tested against the same shared cases.
 

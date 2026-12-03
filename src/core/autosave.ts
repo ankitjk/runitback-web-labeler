@@ -1,6 +1,6 @@
 // The copy of the labels kept in the browser, so a closed tab or a crash does
 // not lose work. One copy per video. It is written after every change and
-// never leaves the browser: only "Save" makes a file the person can send.
+// never leaves the browser: only a download makes a file the person can send.
 //
 // The browser's storage is passed in, so this runs in Node for the tests.
 
