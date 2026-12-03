@@ -40,7 +40,22 @@ known to have used it.
   file must keep its name; if the browser gave a repeat download another
   name, rename it.
 - After every change a copy is also kept in the browser's own storage, on
-  your computer. The first screen offers to continue from it. Clearing the
+  your computer. The first screen lists every video with a kept copy under
+  "Continue where you left off": one click on **Continue** opens that video
+  on YouTube with its labels, and **Download labels** saves them as a file.
+  A row shows the video's title once the video has been open on YouTube
+  with labels kept: YouTube's player gives the title, through a call that
+  is not in YouTube's documentation, so a row falls back to the video's
+  address when there is none. The title is kept beside the copy in the
+  browser and is not written into the label file. Adding a title does not
+  count as a change: the copy keeps the time of its last change, and a copy
+  the session was not opened from is never touched. Tried once in headless
+  Chrome 158 on macOS (2026-12-03, built page served locally, video
+  `XUkRx6CpL04`): the kept record held the title, the label file inside it
+  had none, and the row showed the title over the address. Not tried by
+  hand, in a normal browser, or with a player that lacks that call.
+  A copy made from a downloaded video, or a gold one, asks for the video
+  file instead. Clearing the
   browser's data removes it, so the downloaded file is the one that counts.
   A second tab on the same video stops keeping a copy and says so.
 - **Continuing.** When labels are opened, from the kept copy or from a label
@@ -78,7 +93,7 @@ known to have used it.
   as a label file, without opening or checking them. It is the way to get
   labels out when the copy can no longer be opened, for example after a
   class was renamed in RunItBack's schema. The file can be corrected in a
-  text editor and opened again with "Open a label file". If the copy is too
+  text editor and opened again with "Open a label file" under "Advanced". If the copy is too
   damaged to find the labels in it, the stored text is saved untouched, and
   it is not a label file until it is repaired by hand.
 - You choose a handle on the first screen. It is written on every group you
@@ -91,7 +106,7 @@ known to have used it.
   it states a different picture size, or a different frame rate than the one
   measured from your copy. The YouTube player reports neither, so on YouTube
   the size is not checked, and the frame rate only when the link
-  gives one.
+  gives one or one is remembered with the kept copy being continued.
 - On a local file, when the browser cannot measure the frame rate, you must
   choose it before the first label. On YouTube it is a setting you choose,
   shown with a warning, and it is not written into the file.
@@ -100,10 +115,20 @@ known to have used it.
 
 - Two ways to watch the video, with the same keys and the same label file:
   an embedded YouTube player, or a video file you open from your own disk.
-  Videos are never uploaded or hosted by this project. The first screen
-  offers YouTube. The video file is under "Advanced: label from a downloaded
-  copy", which is closed until you open it, and opens by itself when you
-  choose labels that were made from a local file or are gold.
+  Videos are never uploaded or hosted by this project.
+- The first screen is written for someone who has not used the tool: continue
+  a video already started, or paste a video's YouTube address and start. The
+  address must be the whole one from the browser's address bar; a video id on
+  its own is refused with a message that shows the address it stands for.
+  Opening a label file from disk and labelling from a video file are under
+  "Advanced", which is closed until you open it, and opens by itself when
+  the labels chosen were made from a local file or are gold. Tried in headless
+  Chrome 158 on macOS (2026-12-03, built page served locally, video
+  `XUkRx6CpL04`): a fresh browser; the messages for an id, a wrong address
+  and a missing handle; a link `?v=<id>&fps=60` filling in the whole
+  address; Continue on YouTube after coming back without the link; a
+  locally made copy; an unreadable copy; and a label file chosen under
+  "Advanced". Not tried by hand.
 - The label file follows "label format 1", defined in
   [RunItBack](https://github.com/ankitjk/RunItBack/tree/main/label_format)
   together with test cases every tool must pass.
@@ -156,7 +181,16 @@ Chrome on 2026-12-02, with a file holding an overlap and no frame rate.
   check above to work: it is still tried by script only. The page sets the player's `rel=0`, which YouTube documents as
   keeping the panel to videos from the same channel; that was not checked.
 - **Frame rate.** YouTube's player does not report it. RunItBack can put it
-  in the link it hands out: `?v=<video>&fps=60`. It is then fixed.
+  in the link it hands out: `?v=<video>&fps=60` (`v` may be the video's id
+  or its address). It is then fixed. The rate is about the video the link
+  names. On YouTube it is remembered beside the copy kept in the browser
+  (not in the label file), so the copy can be continued later without the
+  link; the page then says the rate is remembered, not given by the link.
+  It is used only when that copy is continued on YouTube: a video file is
+  measured, and a new file or an opened label file starts without it. A
+  link that gives the rate again replaces it, and Clear forgets it. Tried
+  once (the run described under "Plan"): labels made through a link with
+  `fps=60` were continued through the plain address at 60.
   Only common rates are taken (24, 25, 30, 50, 60, 120 and the 23.976,
   29.97 and 59.94 family); anything else is refused.
   Without it, it is a setting that starts at 60 with a warning. On a local

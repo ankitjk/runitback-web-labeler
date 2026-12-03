@@ -5,6 +5,7 @@
 // The browser's storage is passed in, so this runs in Node for the tests.
 
 import { loadFile, LoadError, saveFile, type LabelFile } from './file';
+import { readRate } from './time';
 
 /** The part of the browser's localStorage this needs. */
 export interface Store {
@@ -19,7 +20,22 @@ export interface Kept {
   keptAt: string;
   /** True when a download of this exact copy was started. A page cannot tell whether the download finished. */
   inAFile: boolean;
+  /**
+   * The video's frame rate as the link gave it when the copy was made, or null. YouTube's player does
+   * not report a rate and the label file does not record one for YouTube, so without this a copy could
+   * only be continued through the same link. It stays in the browser: it is not part of the label file.
+   */
+  fps: number | null;
+  /** The video's title as YouTube's player gave it, or null. Shown in the list of copies; never part of the label file. */
+  title: string | null;
 }
+
+/** What is remembered beside the labels of a kept copy. */
+export interface Beside {
+  fps?: number | null;
+  title?: string | null;
+}
+const TITLE_MAX = 200;
 
 /** A store whose keys can be listed, as the browser's localStorage can. */
 export interface ListedStore extends Store {
@@ -59,8 +75,10 @@ export function clearAll(store: ListedStore): number {
 }
 
 /** Keep a copy. Throws when the browser refuses (storage full or turned off). */
-export function keep(store: Store, file: LabelFile, keptAt: string, inAFile: boolean): void {
-  store.setItem(keyFor(file.video_id), JSON.stringify({ keptAt, inAFile, file: saveFile(file) }));
+export function keep(store: Store, file: LabelFile, keptAt: string, inAFile: boolean, beside: Beside = {}): void {
+  const fps = beside.fps ?? null;
+  const title = beside.title?.trim().slice(0, TITLE_MAX) || null;
+  store.setItem(keyFor(file.video_id), JSON.stringify({ keptAt, inAFile, ...(fps === null ? {} : { fps }), ...(title === null ? {} : { title }), file: saveFile(file) }));
 }
 
 /** The kept copy for a video, or null when there is none. A damaged copy is refused, not dropped. */
@@ -74,11 +92,14 @@ export function kept(store: Store, videoId: string): Kept | null {
   } catch {
     throw new LoadError(`${name}: it is not readable JSON`);
   }
-  const record = data as { keptAt?: unknown; inAFile?: unknown; file?: unknown } | null;
+  const record = data as { keptAt?: unknown; inAFile?: unknown; fps?: unknown; title?: unknown; file?: unknown } | null;
   if (typeof record !== 'object' || record === null || typeof record.keptAt !== 'string') throw new LoadError(`${name}: it is not a kept copy`);
   const file = loadFile(record.file, name);
   if (file.video_id !== videoId) throw new LoadError(`${name}: it holds labels for ${file.video_id}`);
-  return { file, keptAt: record.keptAt, inAFile: record.inAFile === true };
+  // A rate that is not one a video has is not trusted: the copy is then continued as if the link gave none.
+  const fps = typeof record.fps === 'number' ? readRate(String(record.fps)) : null;
+  const title = typeof record.title === 'string' ? record.title.trim().slice(0, TITLE_MAX) || null : null;
+  return { file, keptAt: record.keptAt, inAFile: record.inAFile === true, fps, title };
 }
 
 /**

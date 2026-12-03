@@ -3,10 +3,15 @@
 
 const ID = /^[A-Za-z0-9_-]{11}$/;
 
-/** The video id in a YouTube address (watch, youtu.be, embed, shorts, live), or a bare id. Null if there is none. */
+/** True for a video id on its own, with no address around it. */
+export const bareId = (input: string): boolean => ID.test(input.trim());
+
+/**
+ * The video id in a YouTube address (watch, youtu.be, embed, shorts, live). Null if there is none.
+ * An id on its own is not an address: people paste what the browser's address bar shows.
+ */
 export function videoId(input: string): string | null {
   const text = input.trim();
-  if (ID.test(text)) return text;
   const match =
     /^(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com|youtube-nocookie\.com)\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/|v\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/.exec(text)
     ?? /^(?:https?:\/\/)?youtu\.be\/([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/.exec(text);

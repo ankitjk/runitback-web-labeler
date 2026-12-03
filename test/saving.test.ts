@@ -280,7 +280,20 @@ describe('the copy kept in the browser', () => {
     const file = loaded({ note: 'kept' });
     file.games[0]!.labels[0]!.end_sec = 20.116666666666667;
     keep(store, file, '2026-12-01T10:00:00.000Z', false);
-    expect(kept(store, ID)).toEqual({ file, keptAt: '2026-12-01T10:00:00.000Z', inAFile: false });
+    expect(kept(store, ID)).toEqual({ file, keptAt: '2026-12-01T10:00:00.000Z', inAFile: false, fps: null, title: null });
+    // The frame rate the link gave is kept beside the labels, not in them, so the copy can be continued without the link.
+    keep(store, file, '2026-12-01T10:00:00.000Z', false, { fps: 60000 / 1001, title: '  A set: winners finals  ' });
+    expect(kept(store, ID)).toEqual({ file, keptAt: '2026-12-01T10:00:00.000Z', inAFile: false, fps: 60000 / 1001, title: 'A set: winners finals' });
+    keep(store, file, '2026-12-01T10:00:00.000Z', false, { title: 'x'.repeat(500) });
+    expect(kept(store, ID)?.title).toHaveLength(200);
+    keep(store, file, '2026-12-01T10:00:00.000Z', false, { fps: 60000 / 1001, title: '   ' });
+    expect(kept(store, ID)?.title).toBeNull();
+    expect(keptText(store, ID)!.text).toBe(fileText(file)); // the label file itself is the same with or without it
+    // A rate no video has is not trusted.
+    const [k] = [...store.data.keys()];
+    store.data.set(k!, store.data.get(k!)!.replace(/"fps":[^,]+/, '"fps":17'));
+    expect(kept(store, ID)?.fps).toBeNull();
+    keep(store, file, '2026-12-01T10:00:00.000Z', false);
     expect(kept(store, 'zzzzzzzzzzz')).toBeNull();
     expect(keptAt(store, ID)).toBe('2026-12-01T10:00:00.000Z');
     expect(keptAt(store, 'zzzzzzzzzzz')).toBeNull();

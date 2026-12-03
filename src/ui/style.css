@@ -65,28 +65,37 @@ h3 { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacin
 .brand img { border-radius: 12px; flex: none; box-shadow: 0 6px 24px #0008; }
 .brand h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin: 2px 0 4px; }
 .brand p { margin: 0; color: var(--dim); }
-.setup > label { display: block; margin: 1.1rem 0; font-weight: 600; }
 .setup label input[type='text'], .setup label input[type='url'] { display: block; width: 100%; margin-top: 6px; padding: 9px 11px; font-weight: 400; border-radius: 8px; }
 .setup small { display: block; margin-top: 4px; font-weight: 400; color: var(--dim); font-size: 12.5px; }
-.setup fieldset.labels, .setup .choices section, .setup .choices details {
+.setup fieldset.labels, .setup > section, .setup > details {
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
 }
-.setup fieldset.labels { margin: 1.25rem 0; padding: 0.6rem 1.1rem 0.8rem; }
+.setup > section, .setup > details { margin: 0 0 1rem; padding: 1.1rem 1.2rem; }
+.setup > section h2 { font-size: 17px; margin-bottom: 0.7rem; }
+.setup > section.who label { margin: 0; }
+.resume small button.link { font-size: inherit; padding: 0; }
+.setup section label { display: block; margin: 0.9rem 0; font-weight: 600; }
+.setup .big { padding: 9px 18px; border-radius: 8px; font-size: 15px; margin-top: 0.3rem; }
+.resume ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.resume li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 0.6rem 0.8rem; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; }
+.resume li div { min-width: 0; }
+.resume a { color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.resume a:hover { text-decoration: underline; }
+.resume b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.resume a.under { display: block; color: var(--dim); font-size: 12.5px; }
+.resume button { flex: none; }
+.resume .primary { padding: 7px 16px; }
+.setup > details { background: none; }
+.setup > details summary { cursor: pointer; color: var(--dim); }
+.setup > details summary:hover { color: var(--text); }
+.setup > details h3 { margin: 1.2rem 0 0.3rem; }
+.setup > details p { margin: 0 0 0.6rem; color: var(--dim); }
+.setup > details label.file { font-weight: 400; display: block; margin: 0.4rem 0; }
+.setup fieldset.labels { margin: 1rem 0; padding: 0.6rem 1.1rem 0.8rem; background: var(--sunk); }
 .setup fieldset.labels legend { font-weight: 600; padding: 0 6px; }
 .setup fieldset.labels label { display: block; margin: 0.5rem 0; font-weight: 400; }
 .setup fieldset.labels label small { margin-left: 1.5rem; }
-.setup .rescue { margin: 0.2rem 0 0.7rem 1.5rem; }
-.setup .choices { display: grid; gap: 0.9rem; }
-.setup .choices section, .setup .choices details { padding: 1.1rem; }
-.setup .choices h2 { font-size: 16px; }
-.setup .choices p { margin: 0 0 0.8rem; color: var(--dim); }
-.setup .choices .primary { padding: 9px 18px; border-radius: 8px; font-size: 15px; }
-.setup .choices details { background: none; }
-.setup .choices summary { cursor: pointer; color: var(--dim); }
-.setup .choices summary:hover { color: var(--text); }
-.setup .choices details[open] summary { margin-bottom: 0.7rem; }
-.setup .choices label.file { font-weight: 400; }
-.setup p.error { margin: 1rem 0 0; padding: 9px 12px; border: 1px solid #ff8a8066; border-radius: 8px; background: #ff8a8014; }
+.setup p.error { margin: 0 0 1rem; padding: 9px 12px; border: 1px solid #ff8a8066; border-radius: 8px; background: #ff8a8014; }
 .setup .clear { display: flex; gap: 12px; align-items: center; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .setup .clear small { margin: 0; }
 
