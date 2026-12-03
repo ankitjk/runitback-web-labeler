@@ -14,7 +14,7 @@
 // acceptable is decided here, with the same code the page uses (src/core).
 
 import { SCHEMA_URL, VIDEOS_URL } from '../../src/core/project';
-import { loadSchema, SchemaError } from '../../src/core/schema';
+import { loadSchema, SchemaError, type GroupField } from '../../src/core/schema';
 import { checkSubmission, MAX_BYTES, SubmissionError, submissionPath } from '../../src/core/submission';
 import { benchmarkVideoIds, blockedReasons, loadVideoList, type VideoList } from '../../src/core/videos';
 import { handleFor, KEY_MIN, makePass, PASS_MS, readPass } from './pass';
@@ -205,17 +205,20 @@ export async function receive(request: Request, env: Env, deps: Deps): Promise<R
     // Is it a label file RunItBack would take?
     const schemaUrl = env.SCHEMA_URL || SCHEMA_URL;
     let classes: string[];
+    let groupFields: GroupField[];
     try {
       const response = await deps.fetch(schemaUrl, { headers: { 'User-Agent': AGENT } });
       if (!response.ok) throw new Error(`status ${response.status}`);
-      classes = loadSchema(await response.json(), schemaUrl).classes.map((c) => c.id);
+      const schema = loadSchema(await response.json(), schemaUrl);
+      classes = schema.classes.map((c) => c.id);
+      groupFields = schema.groupFields;
     } catch (e) {
       throw new Refusal(502, `The list of classes could not be loaded${e instanceof SchemaError ? ` (${e.message})` : ''}. Nothing was stored: try again in a minute.`);
     }
     const list = await videoList(env, deps);
     let checked;
     try {
-      checked = checkSubmission(name, text, classes, sender.handle, benchmarkVideoIds(list));
+      checked = checkSubmission(name, text, classes, sender.handle, benchmarkVideoIds(list), groupFields);
     } catch (e) {
       if (e instanceof SubmissionError) throw new Refusal(422, e.message, e.problems);
       throw e;

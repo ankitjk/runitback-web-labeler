@@ -35,6 +35,11 @@ export interface GroupField {
   key: string;
   default: string;
   values: { id: string; name: string }[];
+  /**
+   * True when the field must be set to something other than its default on every group that has labels,
+   * before the file is called complete. Saving work in progress is never stopped by it.
+   */
+  required: boolean;
 }
 
 export interface Schema {
@@ -168,7 +173,9 @@ function checked(data: unknown): Schema {
     });
     const fallback = text(f.default, `${where}.default (field ${id})`);
     if (!valueIds.has(fallback)) throw new SchemaError(`${where}.default (field ${id}) is ${JSON.stringify(fallback)}, which is not one of its values`);
-    return { id, name: text(f.name, `${where}.name (field ${id})`), key: key(f.key, `${where}.key (field ${id})`, `group field ${id}`), default: fallback, values };
+    // The schema's shape allows `required` to be true or absent, and nothing else.
+    if (f.required !== undefined && f.required !== true) throw new SchemaError(`${where}.required (field ${id}) must be true or left out, not ${JSON.stringify(f.required)}`);
+    return { id, name: text(f.name, `${where}.name (field ${id})`), key: key(f.key, `${where}.key (field ${id})`, `group field ${id}`), default: fallback, values, required: f.required === true };
   });
 
   return {

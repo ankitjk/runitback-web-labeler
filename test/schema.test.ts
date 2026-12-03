@@ -73,10 +73,19 @@ describe('loading a schema', () => {
     ['a group field named like a format field', changed((s) => { s.group_fields[0].id = 'labels'; }), /a field the label format already uses/],
     ['a default that is not a value', changed((s) => { s.group_fields[0].default = 'soup'; }), /is "soup", which is not one of its values/],
     ['a value listed twice', changed((s) => { s.group_fields[0].values[1].id = 'unknown'; }), /"unknown" is listed twice/],
+    ['a group field whose `required` is not true', changed((s) => { s.group_fields[0].required = 'yes'; }), /group_fields\[0\]\.required \(field course\) must be true or left out, not "yes"/],
+    ['a group field whose `required` is false', changed((s) => { s.group_fields[0].required = false; }), /must be true or left out, not false/],
     ['no group name', changed((s) => { delete s.group_name; }), /`group_name` must be non-empty text/],
   ])('refuses %s', (_what, data, message) => {
     expect(() => loadSchema(data)).toThrow(SchemaError);
     expect(() => loadSchema(data)).toThrow(message);
+  });
+});
+
+describe('a required group field', () => {
+  it('is required only when the schema says so', () => {
+    expect(loadSchema(good).groupFields.map((f) => f.required)).toEqual([false]);
+    expect(loadSchema(changed((s) => { s.group_fields[0].required = true; })).groupFields.map((f) => f.required)).toEqual([true]);
   });
 });
 

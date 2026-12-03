@@ -7,7 +7,7 @@
 
 import { loadFile, LoadError } from './file';
 import { checkHandle, HandleError } from './handle';
-import { checkForImport, type Problem } from './importCheck';
+import { checkForImport, type FieldRule, type Problem } from './importCheck';
 
 /** A label file for a whole set is a few hundred kilobytes; anything near this is not one. */
 export const MAX_BYTES = 2_000_000;
@@ -45,9 +45,10 @@ function bytes(text: string): number {
  * a gold file (gold is not made through the page), a file with no label, a handle that could not
  * be one, a file in which no game is recorded as edited by the sender, and anything RunItBack's
  * import would refuse in a training file. `benchmarkVideoIds` are the videos RunItBack is
- * measured on, which its import never takes as training.
+ * measured on, which its import never takes as training. `groupFields` are the schema's per-group
+ * fields: a file with a required one not set, in a game that has labels, is refused.
  */
-export function checkSubmission(name: string, text: string, classes: string[], sender: string, benchmarkVideoIds: string[] = []): Checked {
+export function checkSubmission(name: string, text: string, classes: string[], sender: string, benchmarkVideoIds: string[] = [], groupFields: FieldRule[] = []): Checked {
   const named = NAME.exec(name);
   if (!named) throw new SubmissionError(`The file must be named after its video, like abcDEF12345.json, not ${JSON.stringify(name.slice(0, 80))}`);
   if (bytes(text) > MAX_BYTES) throw new SubmissionError(`${name}: it is larger than ${MAX_BYTES / 1_000_000} MB, which no label file is`);
@@ -67,7 +68,7 @@ export function checkSubmission(name: string, text: string, classes: string[], s
   if (file.role === 'gold') throw new SubmissionError(`${name}: it is a gold file. Gold files are not sent through the page`);
   const labels = file.games.reduce((n, g) => n + g.labels.length, 0);
   if (labels === 0) throw new SubmissionError(`${name}: it has no labels in it`);
-  const problems = checkForImport(data, name, 'training', null, classes, benchmarkVideoIds);
+  const problems = checkForImport(data, name, 'training', null, classes, benchmarkVideoIds, groupFields);
   if (problems.length > 0) throw new SubmissionError(`${name}: RunItBack would refuse it (${problems.length} problem(s))`, problems);
   // The handles end up in the stored file's history, so each must be a handle and nothing else.
   const handles: string[] = [];

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { handleFor, makePass, PASS_MS, readPass, type Signed } from '../receiver/src/pass';
 import { receive, type Env } from '../receiver/src/receive';
 import { checkHandle } from '../src/core/handle';
+import { checkForImport } from '../src/core/importCheck';
 import { authorizeUrl, readCallback } from '../src/core/signin';
 import { checkSubmission, MAX_BYTES, SubmissionError, submissionPath } from '../src/core/submission';
 import { benchmarkVideoIds, blockedReasons, loadVideoList, VideoListError } from '../src/core/videos';
@@ -19,6 +20,68 @@ const file = (extra: Record<string, unknown> = {}, labels: unknown[] = [{ start_
   games: [{ game_number: 1, start_sec: 0, end_sec: 100, labels, course: 'main', mode: 'youtube', labelled_by: ['ada'] }],
 });
 const text = (f: unknown = file()) => `${JSON.stringify(f, null, 2)}\n`;
+
+// The made-up schema's one group field, as the schema gives it and as it is when the schema requires it.
+const course = { id: 'course', name: 'Course', default: 'unknown', values: [{ id: 'unknown' }, { id: 'starter' }, { id: 'main' }, { id: 'dessert' }] };
+const required = [{ ...course, required: true }];
+const withCourse = (value: unknown, labels?: unknown[]) => {
+  const f = file({}, labels);
+  if (value === undefined) delete (f.games[0] as Record<string, unknown>).course;
+  else f.games[0]!.course = value as string;
+  return text(f);
+};
+
+describe('a required group field in a file that was sent', () => {
+  const refusal = (sent: string, fields: unknown[] = required): SubmissionError | null => {
+    try {
+      checkSubmission(NAME, sent, classes, 'ada', [], fields as never);
+      return null;
+    } catch (e) {
+      if (e instanceof SubmissionError) return e;
+      throw e;
+    }
+  };
+
+  it('takes a file whose labelled game has it set', () => {
+    expect(refusal(withCourse('main'))).toBeNull();
+  });
+
+  it('refuses a labelled game that has it at the default, or not at all, and names the game and the field', () => {
+    for (const value of ['unknown', undefined]) {
+      const e = refusal(withCourse(value));
+      expect(e?.problems).toEqual([{ code: 'required_field_not_set', message: 'game 1: Course is not set' }]);
+    }
+  });
+
+  it('only reminds, and refuses nothing, when the schema does not require the field', () => {
+    expect(refusal(withCourse('unknown'), [course])).toBeNull();
+    expect(refusal(withCourse('unknown'), [])).toBeNull();
+  });
+
+  it('does not check a game that has no labels, and checks each game that has', () => {
+    const two = file();
+    const first = two.games[0]!;
+    two.games = [{ ...first, end_sec: 50, course: 'main' }, { ...first, game_number: 2, start_sec: 50, labels: [], course: 'unknown' }];
+    expect(refusal(text(two))).toBeNull();
+    two.games[1]!.labels = [{ start_sec: 50, end_sec: 60, class: 'idle', source: 'human' }];
+    expect(refusal(text(two))?.problems).toEqual([{ code: 'required_field_not_set', message: 'game 2: Course is not set' }]);
+  });
+
+  it('applies to a gold file as well', () => {
+    const gold = { ...file({ role: 'gold', fps: 60, resolution: [1920, 1080] }) };
+    gold.games[0]!.course = 'unknown';
+    gold.games[0]!.mode = 'local';
+    expect(checkForImport(gold, NAME, 'gold', null, classes, [], required).map((p) => p.code)).toContain('required_field_not_set');
+    gold.games[0]!.course = 'main';
+    expect(checkForImport(gold, NAME, 'gold', null, classes, [], required).map((p) => p.code)).not.toContain('required_field_not_set');
+  });
+
+  it('refuses a value the schema does not list, required or not', () => {
+    for (const fields of [required, [course]]) {
+      expect(refusal(withCourse('soup'), fields)?.problems.map((p) => p.code)).toEqual(['field_value_not_in_schema']);
+    }
+  });
+});
 
 describe('checking a file that was sent', () => {
   it('takes a labelled file and says what is in it', () => {
