@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COMMAND_KEYS } from '../src/core/keys';
-import { exampleUrl, loadSchema, SchemaError } from '../src/core/schema';
+import { exampleUrl, loadSchema, matchingValues, SchemaError } from '../src/core/schema';
 
 // A made-up schema: the tool's own tests never use a real project's classes.
 const good = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'fixtures', 'schema.json'), 'utf8'));
@@ -102,5 +102,30 @@ describe('the address of an example image', () => {
 
   it('refuses an image path that was not checked', () => {
     expect(() => exampleUrl('https://host.example/a/schema.json', '../x.jpg')).toThrow(SchemaError);
+  });
+});
+
+describe('narrowing a long list of values by typing', () => {
+  const values = ['Unknown', 'Salt & Pepper', 'Pepper', 'Dr. Salt', 'Crème'].map((name) => ({ id: name, name }));
+  const found = (typed: string) => matchingValues(values, typed).map((v) => v.name);
+
+  it('gives every value, in the schema\'s order, when nothing is typed', () => {
+    expect(found('')).toEqual(values.map((v) => v.name));
+    expect(found('  ')).toEqual(values.map((v) => v.name));
+  });
+
+  it('puts names that start with what was typed before names that contain it', () => {
+    expect(found('pep')).toEqual(['Pepper', 'Salt & Pepper']);
+    expect(found('salt')).toEqual(['Salt & Pepper', 'Dr. Salt']);
+  });
+
+  it('ignores case, spaces and punctuation', () => {
+    expect(found('SALTPEP')).toEqual(['Salt & Pepper']);
+    expect(found('dr salt')).toEqual(['Dr. Salt']);
+    expect(found('crè')).toEqual(['Crème']);
+  });
+
+  it('gives nothing when nothing matches', () => {
+    expect(found('sugar')).toEqual([]);
   });
 });

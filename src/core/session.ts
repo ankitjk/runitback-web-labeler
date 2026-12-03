@@ -415,6 +415,14 @@ export function setGroupField(s: Session, field: GroupField, value: string): Ses
   return withGames(s, games, { message: `${field.name} set to ${value}` }, false);
 }
 
+/**
+ * The group fields a group still has at the schema's default. A new group starts with the default,
+ * so these are the ones most likely not chosen yet: the page reminds the person of them. Nothing is refused.
+ */
+export function fieldsAtDefault(group: Game, fields: GroupField[]): GroupField[] {
+  return fields.filter((f) => (Object.hasOwn(group, f.id) ? group[f.id] : f.default) === f.default);
+}
+
 export function undo(s: Session): Session {
   if (s.stopped !== null) return refusedWhileStopped(s);
   const last = s.undo[s.undo.length - 1];

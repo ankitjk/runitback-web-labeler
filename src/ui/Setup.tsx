@@ -369,9 +369,9 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
           <h1>{TOOL}</h1>
           <p>
             Label a Super Smash Bros. Ultimate set for {PROJECT}: mark what is happening on screen, game by game.
-            The video plays from YouTube and is never uploaded.{' '}
-            <button type="button" class="link" onClick={() => setGuide(true)}>How to label</button>
+            The video plays from YouTube and is never uploaded.
           </p>
+          <button type="button" class="help" onClick={() => setGuide(true)}>How to label</button>
         </div>
       </header>
       {otherSchema && <p class="error" role="note">This link uses a schema that is not {PROJECT}'s: {otherSchema}. Labels made with it may not be accepted by {PROJECT}.</p>}

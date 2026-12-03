@@ -11,6 +11,31 @@ rest can be checked against the README and the git history.
 
 ## 2026-12-03
 
+- **Characters are to be recorded as player 1's and player 2's, as a record
+  of coverage only.** The owner does not plan to use them except to see which
+  characters have labelled games, so as to choose what to label next.
+  Doubles sets do not count. Passed on to RunItBack, which owns the schema.
+- **The guide asks labellers to reach out on Discord** with questions or
+  feedback, in the owner's words. It gives no username: the owner is still
+  holding off on publishing one.
+- **The characters of each game are to be recorded.** The owner wants to
+  count games and labels by character and by stage, to know what to label
+  next. They belong in RunItBack's schema as values set once for a game,
+  like the stage, so RunItBack's session was asked for them; nothing about
+  characters is written in this repo's code. That they fit the schema's
+  existing group fields, with no change to the label format, is Claude's
+  reading, put to RunItBack to confirm.
+- **A value still at the schema's default gets a reminder, not a refusal.**
+  The owner kept forgetting the stage and asked for a reminder or for it to
+  be more prominent. Reading "still the default" as "probably not set", and
+  only reminding because the default can be the right answer, is Claude's
+  choice.
+- **Explanations open in a window over the page.** The owner found them
+  small in the side column. Earlier the same day they were moved from the
+  bottom of the class list to directly under the clicked class.
+- **The labelling screen does not show the labeller's code.** The owner saw
+  no need for it there. It stays on the first screen and in the "Complete"
+  window.
 - **The Discord server is invite-only, and a labeller is told only that they
   must be a member.** The owner held off publishing a contact name on the
   page. Claude suggested another way to gate it, an open server with a

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadFile } from './file';
 import type { GroupField } from './schema';
 import {
-  cancel, close, currentGroup, cutHere, follow, groupAt, jumpToUnlabelled, mark, moveEdgeHere, newFile, nextUnlabelled, pressClass, removeTarget,
+  cancel, close, currentGroup, cutHere, fieldsAtDefault, follow, groupAt, jumpToUnlabelled, mark, moveEdgeHere, newFile, nextUnlabelled, pressClass, removeTarget,
   secondsByClass, select, setGroupField, startChange, startNextGroup, startSession, undo, type Recorder, type Session,
 } from './session';
 
@@ -147,6 +147,18 @@ describe('groups', () => {
     s = setGroupField(s, course, 'main');
     expect(s.file.games.map((g) => g.course)).toEqual(['main', 'unknown']);
     expect(setGroupField(s, course, 'soup').message).toMatch(/not a value/);
+  });
+
+  it('says which group fields are still at the default, for the reminder', () => {
+    let s = startNextGroup(fresh(), 40, 100, [course], 'recipe');
+    s = setGroupField(follow(s, 10, 'recipe'), course, 'main');
+    expect(s.file.games.map((g) => fieldsAtDefault(g, [course]).map((f) => f.id))).toEqual([[], ['course']]);
+    // A group from a file made before the field existed has no value, which reads as the default.
+    const { course: _, ...older } = s.file.games[0]!;
+    expect(fieldsAtDefault(older as typeof s.file.games[0], [course])).toEqual([course]);
+    // Set back to the default on purpose, it is still listed: the page reminds, it does not refuse.
+    expect(fieldsAtDefault(currentGroup(setGroupField(s, course, 'unknown')), [course])).toEqual([course]);
+    expect(fieldsAtDefault(s.file.games[1]!, [])).toEqual([]);
   });
 });
 

@@ -199,9 +199,11 @@ again, or any refusal.
 **How to label**, on the first screen and at the top of the labelling
 screen, opens a short guide written for someone who has never labelled
 anything: what the job is, which keys do it, how to fix a mistake and how
-to finish. It opens by itself the first time a video is opened in a
-browser. It names no class: what each class means is in the class list,
-from RunItBack's schema. Tried once in headless Chrome 158 on macOS
+to finish. It ends by asking the reader to reach out on Discord with
+questions or feedback, and names no one to reach; that line was added
+after the trial below. It opens by itself the first time a video is opened in a
+browser. It names no class: what each class means opens from the class
+list, from RunItBack's schema. Tried once in headless Chrome 158 on macOS
 (2026-12-03, a build without sign-in served locally, YouTube mode, video
 `jNQXAC9IVRw`): it opened from both buttons, opened by itself the first
 time and not the second, closed with Esc and with its button, and a class
@@ -213,10 +215,10 @@ says. Not followed: its steps while the video is playing. Nobody has read it as 
 
 Two things changed with it, tried in the same run:
 
-- **An explanation opens where it was asked for.** Clicking a class shows
-  its definition and pictures directly under it, and "How to choose" opens
-  directly under the heading, with the list scrolled so it is in view. They
-  used to open at the bottom of the list, where they were easy to miss.
+- **An explanation opened where it was asked for:** directly under the
+  clicked class, or under the heading for "How to choose". Since then they
+  open in a window over the page; see "What is set once for each game, and
+  the explanations" below.
 - **On YouTube, an arrow key no longer starts the video** when it has not
   been played yet. YouTube's player starts playing when it is moved before
   its first play; the page checks five times a second and pauses it again
@@ -225,6 +227,52 @@ Two things changed with it, tried in the same run:
   the fix it was two seconds in and playing. The very first arrow press may
   not move the frame shown, and a player that takes more than 5 seconds to
   start is not caught.
+
+## What is set once for each game, and the explanations
+
+Changed on 2026-12-03, after the owner found the stage easy to forget and
+the explanations small in the side column:
+
+- **What the schema sets once for each game has its own panel,** at the top
+  of the right column, under "Game 1 of 3". Today RunItBack's schema has
+  one such value, the stage. One that still has the schema's default, which
+  is what a new game starts with, is outlined, with a line under it
+  ("Remember to set the stage of this game.", or "Remember to set these
+  for this game." when there are several). "Complete" lists them for
+  every game before sending. It reminds and refuses nothing: the default
+  can be the right answer.
+- **A long list of values can be narrowed by typing.** A value with more
+  than 12 choices opens with a box to type in; names that start with what
+  was typed come first, and once something is typed Enter takes the first. This is for the
+  characters of each game, which the owner wants recorded so games can be
+  counted by character. They are not in RunItBack's schema yet: RunItBack
+  was asked on 2026-12-03 and has them in a pull request, and until its
+  schema has them the page shows none.
+- **When the right column is too short for everything, the list of keys
+  gives way first** and scrolls, so the classes stay readable with three
+  values in the panel.
+- **An explanation opens in a window over the page:** a class's definition
+  and pictures, or "How to choose". The video is paused when it opens, and no key
+  labels behind it.
+- **"How to label" is an outlined button** on both screens.
+- **The labelling screen no longer shows the labeller's code.** It is on
+  the first screen, and in the "Complete" window before sending.
+
+Tried once in headless Chrome 158 on macOS (2026-12-03, a build served
+locally with a stand-in for the receiving program and a made-up sign-in,
+YouTube mode, video `jNQXAC9IVRw`): the panel and its reminder showed for
+a new game and the reminder went when the stage was set; a class and "How
+to choose" each opened in a window, a class key pressed behind it made no
+label, and Esc and Close closed it; "Complete" listed the game whose stage
+was not set. The long list was tried with a made-up schema of 81 values
+(`?schema=`): the box took the keyboard, typing narrowed the list, Enter
+set the first, and Esc closed it. The schema in RunItBack's pull request
+(its branch `character-fields`, read with `?schema=` on 2026-12-03, not
+merged then) was tried the same way: it loaded, the panel showed the stage
+and both characters, and typing found one of its 87 values. With that schema, in a
+window of 1700 by 1013 pixels, 12 of the 14 classes showed without
+scrolling. Not
+tried: any of it by a person, and a smaller window.
 
 ## Videos that are not to be labelled
 
