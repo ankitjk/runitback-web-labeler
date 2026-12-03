@@ -3,9 +3,9 @@
 #
 # It runs the same checks as the tests workflow first (the steps are repeated
 # here: change both files together), so a commit that fails them is never
-# published. It needs GitHub Pages turned on once in the repo:
+# published. It needs GitHub Pages turned on in the repo (done 2026-12-02):
 # Settings > Pages > Build and deployment > Source: "GitHub Actions".
-# Until then the deploy job fails and nothing is published.
+# With Pages off, the deploy job fails and nothing is published.
 name: deploy
 
 on:
