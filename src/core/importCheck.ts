@@ -73,8 +73,9 @@ export function goldGamesCounted(data: unknown): unknown[] {
  * Every reason RunItBack would refuse to import `data` as `role`; empty when
  * there is none. `video` is RunItBack's copy of the video: with null, the
  * three comparisons against it are left out, because only RunItBack can make them.
+ * `benchmarkVideoIds` are the videos RunItBack is measured on (none when not given).
  */
-export function checkForImport(data: unknown, fileName: string, role: Role, video: VideoFacts | null, classes: string[]): Problem[] {
+export function checkForImport(data: unknown, fileName: string, role: Role, video: VideoFacts | null, classes: string[], benchmarkVideoIds: string[] = []): Problem[] {
   const problems: Problem[] = [];
   const add = (code: string, message: string) => problems.push({ code, message });
   const file: Json = isObject(data) ? data : {};
@@ -120,6 +121,9 @@ export function checkForImport(data: unknown, fileName: string, role: Role, vide
     for (const g of games) {
       if (g.mode === 'youtube') add('gold_youtube_mode', `game ${g.game_number} was labelled in YouTube mode; gold is labelled frame-exact`);
     }
+  }
+  if (role === 'training' && typeof file.video_id === 'string' && benchmarkVideoIds.includes(file.video_id)) {
+    add('benchmark_video', `${file.video_id} is a video RunItBack is measured on; it is never trained on (it may be imported as gold)`);
   }
   return problems;
 }

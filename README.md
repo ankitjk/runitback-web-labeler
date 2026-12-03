@@ -152,6 +152,44 @@ deployed and its address is set in `src/core/project.ts`.
   file in a private repo under the sender's Discord id. What it refuses and
   its known limits are in its README.
 
+## Videos that are not to be labelled
+
+This part is on now, for everyone: it does not wait for signing in.
+
+- **RunItBack publishes a list** of videos that must not be labelled as
+  training data, beside its schema: videos kept for testing its models
+  (gold), videos already labelled, and videos its detection is measured on.
+  The page reads the list each time labelling starts and refuses a listed
+  video before the work, with RunItBack's own sentence for the reason.
+- **If the list cannot be loaded, labelling does not start.** The list is
+  what says a video is free.
+- **A gold file is not stopped** by "kept for testing" or "measured on":
+  that is how gold labels are made, under "Advanced" with the video file.
+- **A kept copy of a listed video cannot be continued** either. That happens
+  when a video is put on the list after you started it, for example once
+  your own labels for it are imported. The labels stay in the browser, and
+  "Download labels" still saves them; the page says so when it refuses.
+- **The list is read under any schema,** including one a link names with
+  `?schema=`.
+- **Once signing in is on,** the page also asks the receiving program, which
+  knows what the list does not: that someone else has already sent labels
+  for the video. That is refused too, until the owner opens the video for
+  a second labeller. Sending your own video again is always allowed. The
+  receiving program makes both checks again when a file arrives.
+- **Not caught:** two people who start the same video at the same time. The
+  second is told when they send.
+
+Tried in headless Chrome 158 on macOS (2026-12-03, built pages served
+locally, YouTube mode). Against RunItBack's published list as it was that
+day: `XUkRx6CpL04` (already labelled), `g5T1i-l9rrY` (gold) and
+`7oPdiBsgSG0` (benchmark) were each refused with the list's sentence, and
+`jNQXAC9IVRw`, which is not on it, started. With the feature build, a
+made-up list and a stand-in receiving program: a listed video refused, a
+video someone else had sent refused, and the same video started once it was
+reopened. Not tried: by hand, a local file, a gold file, a kept copy of a
+listed video, or the list failing to load. The page's part of this has no
+automated test; the list reading and the receiving program do.
+
 Tried on a built page in headless Chrome 158 on macOS (the run described is
 the last one, made after the handle became a code; 2026-12-03,
 video `XUkRx6CpL04`, a local video file), with a stand-in receiving program

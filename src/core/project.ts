@@ -20,6 +20,9 @@ export const RECEIVER_URL = '';
 /** RunItBack's schema. Its example stills sit beside it and are loaded from the same place. */
 export const SCHEMA_URL = 'https://raw.githubusercontent.com/ankitjk/RunItBack/main/label_format/schemas/runitback.json';
 
+/** RunItBack's list of videos not to label, published beside the schema's example stills. */
+export const VIDEOS_URL = 'https://raw.githubusercontent.com/ankitjk/RunItBack/main/label_format/schemas/runitback/videos.json';
+
 /**
  * The schema to load: RunItBack's, unless the page's address names another
  * (`?schema=`), which is how the page is tried against a test schema.

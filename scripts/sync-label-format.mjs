@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const COPY = path.join(ROOT, 'test', 'label_format');
 const SOURCE = path.join(COPY, 'SOURCE.json');
-const WANTED = ['label_format/README.md', 'label_format/cases', 'label_format/schemas/runitback.json'];
+const WANTED = ['label_format/README.md', 'label_format/cases', 'label_format/schemas/runitback.json', 'label_format/schemas/runitback/videos.json'];
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
