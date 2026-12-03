@@ -1,10 +1,10 @@
 // The first screen: which video, who is labelling, which labels
 // to start from, and where the picture comes from.
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { kept, keptText, sameFile, type Kept } from '../core/autosave';
+import { clearAll, HANDLE_KEY, kept, keptText, keptVideos, sameFile, type Kept } from '../core/autosave';
 import { loadFile, type LabelFile } from '../core/file';
 import { checkHandle } from '../core/handle';
-import { PROJECT, schemaAddress } from '../core/project';
+import { PROJECT, schemaAddress, TOOL } from '../core/project';
 import { loadSchema, type Schema } from '../core/schema';
 import { readRate } from '../core/time';
 import { videoId, watchUrl } from '../core/youtube';
@@ -61,7 +61,7 @@ const count = (file: LabelFile) => file.games.reduce((n, g) => n + g.labels.leng
 
 export function Setup({ onStart, notice }: { onStart: (start: Start) => void; notice: string }) {
   const [video, setVideo] = useState(params.get('v') ?? '');
-  const [handle, setHandle] = useState(remembered('runitback-web-labeler:handle'));
+  const [handle, setHandle] = useState(remembered(HANDLE_KEY));
   const [opened, setOpened] = useState<Labels | null>(null);
   const [from, setFrom] = useState<'kept' | 'file' | 'new' | null>(null); // null: not chosen yet
   const [error, setError] = useState(notice);
@@ -96,6 +96,35 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
     if (!out) return setError('There is no copy of this video kept in this browser.');
     download(out.name, out.text);
     setError('');
+  }
+
+  /** Forget everything this page keeps in the browser, and start the page again. */
+  function clear() {
+    const store = browserStore();
+    const videos = store ? keptVideos(store) : [];
+    let unsaved = 0;
+    let unreadable = 0;
+    for (const v of videos) {
+      try {
+        const k = store ? kept(store, v) : null;
+        if (k && !k.inAFile && count(k.file) > 0) unsaved++;
+      } catch {
+        unreadable++;
+      }
+    }
+    const copies = !store ? 'This browser\'s storage is turned off, so the page keeps nothing in it.'
+      : videos.length === 0 ? 'No labels are kept in this browser.'
+      : `This removes the labels kept in this browser for ${videos.length} video(s): ${videos.join(', ')}.`
+        + (unsaved ? ` ${unsaved} of them hold labels that were never saved to a file: those labels will be lost.` : '')
+        + (unreadable ? ` ${unreadable} of them cannot be opened; "Download the kept copy" can still save them first.` : '');
+    const tabs = videos.length ? ' Another tab or window that is labelling keeps its labels on screen, but stops keeping a copy.' : '';
+    if (!window.confirm(`${copies}${tabs}\n\nIt also forgets your handle and starts this page again. Label files you already downloaded are not touched.\n\nClear?`)) return;
+    try {
+      if (store) clearAll(store);
+    } catch (e) {
+      return setError(`The browser's storage could not be cleared: ${message(e)}`);
+    }
+    location.reload();
   }
 
   async function openLabels(file: File) {
@@ -157,7 +186,7 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
         throw new Error(`Could not load the list of classes from ${address}: ${message(e)}. Check your connection and try again.`);
       }
       const schema = loadSchema(data, address);
-      remember('runitback-web-labeler:handle', name);
+      remember(HANDLE_KEY, name);
       onStart({ schema, schemaUrl: address, otherSchema: overridden, source: pick(id), handle: name, fps: fpsGiven, labels });
     } catch (e) {
       setError(message(e));
@@ -170,11 +199,16 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
 
   return (
     <main class="setup">
-      <h1>{PROJECT} labeller</h1>
-      <p>
-        Label a Super Smash Bros. Ultimate set for {PROJECT}: mark what is happening on screen, game by game.
-        The video is never uploaded: it plays from YouTube, or from a file on your own disk.
-      </p>
+      <header class="brand">
+        <img src="./icon-192.png" alt="" width="52" height="52" />
+        <div>
+          <h1>{TOOL}</h1>
+          <p>
+            Label a Super Smash Bros. Ultimate set for {PROJECT}: mark what is happening on screen, game by game.
+            The video is never uploaded: it plays from YouTube, or from a file on your own disk.
+          </p>
+        </div>
+      </header>
       {otherSchema && <p class="error" role="note">This link uses a schema that is not {PROJECT}'s: {otherSchema}. Labels made with it may not be accepted by {PROJECT}.</p>}
 
       <label>
@@ -230,7 +264,7 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
         <section>
           <h2>Play from YouTube</h2>
           <p>Nothing to download. YouTube chooses the picture quality.</p>
-          <button disabled={busy} onClick={() => start((vid) => ({ kind: 'youtube', id: vid }))}>Label on YouTube</button>
+          <button class="primary" disabled={busy} onClick={() => start((vid) => ({ kind: 'youtube', id: vid }))}>Label on YouTube</button>
         </section>
         <details class="advanced" open={advanced} onToggle={(e) => { if (e.currentTarget.open !== advanced) setAsked(e.currentTarget.open); }}>
           <summary>Advanced: label from a downloaded copy</summary>
@@ -252,6 +286,10 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
         </details>
       </div>
       {error && <p class="error" role="alert">{error}</p>}
+      <footer class="clear">
+        <button type="button" class="quiet" disabled={busy} onClick={clear}>Clear</button>
+        <small>Starts this page again and forgets what it keeps in this browser: your handle and every kept copy of labels.</small>
+      </footer>
     </main>
   );
 }

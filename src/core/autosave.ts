@@ -21,7 +21,42 @@ export interface Kept {
   inAFile: boolean;
 }
 
-const keyFor = (videoId: string) => `runitback-web-labeler:labels:${videoId}`;
+/** A store whose keys can be listed, as the browser's localStorage can. */
+export interface ListedStore extends Store {
+  readonly length: number;
+  key(index: number): string | null;
+}
+
+// Every site on the same host shares one store, so everything this page keeps starts with this.
+const OURS = 'runitback-web-labeler:';
+const LABELS = `${OURS}labels:`;
+/** Where the handle is remembered. */
+export const HANDLE_KEY = `${OURS}handle`;
+const keyFor = (videoId: string) => `${LABELS}${videoId}`;
+
+function ourKeys(store: ListedStore): string[] {
+  const keys: string[] = [];
+  for (let i = 0; i < store.length; i++) {
+    const key = store.key(i);
+    if (key !== null && key.startsWith(OURS)) keys.push(key);
+  }
+  return keys;
+}
+
+/** The videos that have a kept copy, readable or not. */
+export function keptVideos(store: ListedStore): string[] {
+  return ourKeys(store).filter((k) => k.startsWith(LABELS)).map((k) => k.slice(LABELS.length)).sort();
+}
+
+/**
+ * Remove everything this page keeps in the store: every kept copy and the handle. Nothing that
+ * another site on the same host keeps is touched. Returns how many items were removed.
+ */
+export function clearAll(store: ListedStore): number {
+  const keys = ourKeys(store);
+  for (const key of keys) store.removeItem(key);
+  return keys.length;
+}
 
 /** Keep a copy. Throws when the browser refuses (storage full or turned off). */
 export function keep(store: Store, file: LabelFile, keptAt: string, inAFile: boolean): void {

@@ -7,7 +7,7 @@ import { saveFile, type LabelFile } from '../core/file';
 import { checkForImport, GOLD_MAX_UNLABELLED_SEC, goldGamesCounted } from '../core/importCheck';
 import { check, trusted, watch } from '../core/guard';
 import { commandFor } from '../core/keys';
-import { PROJECT } from '../core/project';
+import { PROJECT, TOOL } from '../core/project';
 import { exampleUrl, type GroupField } from '../core/schema';
 import { describe, segmentAt, type Segment } from '../core/segments';
 import * as session from '../core/session';
@@ -400,6 +400,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   return (
     <div class="labeler">
       <header>
+        <img class="mark" src="./icon-192.png" alt="" width="22" height="22" title={TOOL} />
         <strong>{schema.project}</strong>
         {start.otherSchema && <span class="error" title={schemaUrl}>Not {PROJECT}'s schema</span>}
         <span>{source.id}</span>
@@ -419,7 +420,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         <button class={sent.problems.length ? 'bad' : ''} onClick={() => setChecking(true)} disabled={!state} title={`What ${PROJECT} would refuse in this file`}>
           Check file{sent.problems.length ? ` (${sent.problems.length})` : ''}
         </button>
-        <button onClick={save} disabled={!state} title={`Ctrl+S. Downloads ${source.id}.json`}>Save file</button>
+        <button class="primary" onClick={save} disabled={!state} title={`Ctrl+S. Downloads ${source.id}.json`}>Save file</button>
         <button onClick={leave}>Close video</button>
       </header>
 

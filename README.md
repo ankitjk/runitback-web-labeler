@@ -66,6 +66,14 @@ known to have used it.
   continuing from the kept copy works in both modes (2026-12-03, Brave
   1.98.60 on macOS, at the public address). The jump key and button were not tried by
   hand.
+- **Clear** on the first screen forgets everything the page keeps in the
+  browser, after asking: every kept copy of labels, for every video, and
+  your handle. It says how many of the copies were never saved to a file.
+  Label files you downloaded are not touched, and nothing another site on
+  the same host keeps is removed. The page then starts again; a video named
+  by the link stays. Another tab that is labelling stops keeping a copy
+  from then on. Tried once on the built page in headless Chrome 158 on
+  macOS (2026-12-03, one kept copy); not tried by hand.
 - **Download the kept copy** on the first screen saves that copy's labels
   as a label file, without opening or checking them. It is the way to get
   labels out when the copy can no longer be opened, for example after a
