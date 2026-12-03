@@ -11,6 +11,10 @@ rest can be checked against the README and the git history.
 
 ## 2026-12-03
 
+- **The next game may be started anywhere in the break between two games.**
+  The owner's call: G does not have to be pressed at the exact moment the
+  next game starts, and the guide says so. The format only asks that games
+  follow one another without a gap or an overlap.
 - **The page has automated tests, with Playwright.** The owner asked for
   them and asked whether Playwright would help; choosing it, and replacing
   YouTube's player with a stand-in so the tests need no network and no
