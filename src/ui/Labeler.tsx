@@ -573,7 +573,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
                 <kbd>{f.key}</kbd>
               </button>
             ))}
-            {notSet.length > 0 && <p class="remind">Remember to set the {listed(notSet.map((f) => f.name.toLowerCase()))} of this {group}.</p>}
+            {notSet.length > 0 && <p class="remind">{notSet.length === 1 ? `Remember to set the ${notSet[0]?.name.toLowerCase()} of this ${group}.` : `Remember to set these for this ${group}.`}</p>}
           </section>
         )}
         <section class="current">

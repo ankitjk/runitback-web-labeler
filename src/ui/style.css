@@ -135,7 +135,7 @@ h3 { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacin
 .current dt { color: var(--dim); }
 .current dd { margin: 0; }
 .current b { font-size: 15px; }
-.classes { overflow: auto; flex: 0 1 auto; max-height: 50%; }
+.classes { overflow: auto; flex: 0 2 auto; min-height: 9rem; }
 .classes ul { list-style: none; margin: 0; padding: 0; }
 .classes li button {
   position: relative; width: 100%; display: flex; align-items: center; gap: 8px; text-align: left;
@@ -147,7 +147,7 @@ h3 { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacin
 .classes .bar { position: absolute; left: 0; bottom: 0; height: 2px; }
 .markdown p, .markdown ul, .markdown ol { margin: 4px 0; }
 .markdown ul, .markdown ol { padding-left: 1.3em; }
-.segments { flex: 1 1 0; min-height: 120px; display: flex; flex-direction: column; }
+.segments { flex: 1 1 0; min-height: 110px; display: flex; flex-direction: column; }
 .segments .table { overflow: auto; flex: 1; }
 table { width: 100%; border-collapse: collapse; font: 12px var(--mono); }
 th { position: sticky; top: 0; background: var(--panel); text-align: left; color: var(--dim); font-weight: 500; padding: 2px 6px; }
@@ -155,7 +155,8 @@ td { padding: 2px 6px; cursor: pointer; }
 tbody tr:hover td:not(:last-child) { background: var(--raised); }
 td:last-child { color: #000; }
 tr.selected td { outline: 2px solid #fff; outline-offset: -2px; }
-.keys { font-size: 12px; flex: none; }
+/* The list of keys gives way first when the column is short: it scrolls, and the guide has the keys too. */
+.keys { font-size: 12px; flex: 0 10 auto; min-height: 2.6rem; overflow: auto; }
 .keys dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; margin: 0; }
 .keys dt { font-family: var(--mono); color: var(--accent); }
 .keys dd { margin: 0; }

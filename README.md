@@ -237,7 +237,8 @@ the explanations small in the side column:
   of the right column, under "Game 1 of 3". Today RunItBack's schema has
   one such value, the stage. One that still has the schema's default, which
   is what a new game starts with, is outlined, with a line under it
-  ("Remember to set the stage of this game."). "Complete" lists them for
+  ("Remember to set the stage of this game.", or "Remember to set these
+  for this game." when there are several). "Complete" lists them for
   every game before sending. It reminds and refuses nothing: the default
   can be the right answer.
 - **A long list of values can be narrowed by typing.** A value with more
@@ -245,8 +246,11 @@ the explanations small in the side column:
   was typed come first, and once something is typed Enter takes the first. This is for the
   characters of each game, which the owner wants recorded so games can be
   counted by character. They are not in RunItBack's schema yet: RunItBack
-  was asked on 2026-12-03, and until its schema has them the page shows
-  none.
+  was asked on 2026-12-03 and has them in a pull request, and until its
+  schema has them the page shows none.
+- **When the right column is too short for everything, the list of keys
+  gives way first** and scrolls, so the classes stay readable with three
+  values in the panel.
 - **An explanation opens in a window over the page:** a class's definition
   and pictures, or "How to choose". The video is paused when it opens, and no key
   labels behind it.
@@ -262,8 +266,13 @@ to choose" each opened in a window, a class key pressed behind it made no
 label, and Esc and Close closed it; "Complete" listed the game whose stage
 was not set. The long list was tried with a made-up schema of 81 values
 (`?schema=`): the box took the keyboard, typing narrowed the list, Enter
-set the first, and Esc closed it. Not tried: any of it by a person, a
-window narrower than 1700 pixels, and a real list of characters.
+set the first, and Esc closed it. The schema in RunItBack's pull request
+(its branch `character-fields`, read with `?schema=` on 2026-12-03, not
+merged then) was tried the same way: it loaded, the panel showed the stage
+and both characters, and typing found one of its 87 values. With that schema, in a
+window of 1700 by 1013 pixels, 12 of the 14 classes showed without
+scrolling. Not
+tried: any of it by a person, and a smaller window.
 
 ## Videos that are not to be labelled
 
