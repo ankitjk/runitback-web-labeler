@@ -123,7 +123,7 @@ with a throwaway script. Nothing in the page can mark a file gold yet.
 ## Signing in and sending labels
 
 **On since the receiving program's address was set in
-`src/core/project.ts` (2026-12-03), and not yet tried by a person.** The
+`src/core/project.ts` (2026-12-03), and tried once by the owner.** The
 public page asks for a Discord sign-in. It was tested with stand-ins (the
 run described below). On the deployed program, five made-up requests were
 checked from a terminal on 2026-12-03: the browser's pre-check from the
@@ -134,10 +134,19 @@ address, and a check and a send with a made-up pass, were each refused. The
 same day, in headless Chrome 158 on macOS, a build of the page served on the
 developer's machine (not the public address) showed only the sign-in section
 and the labels kept in the browser with their download buttons, and the
-button opened Discord's login window. **A real Discord sign-in, a real send and a
-file reaching the private repo have not been tried,** so it is not known
-that the Discord server's id, the GitHub token or the redirect registered at
-Discord are right.
+button opened Discord's login window. **The owner then signed in and sent one
+file for real** (2026-12-03; the browser was not recorded; from the public
+address, since the receiving program answers no other page): a YouTube-mode
+file with one label reached the private repo at
+`submissions/<video>/<time>-<Discord id>/<video>.json`. The file carried the
+code as its only handle, and neither the Discord id nor a name; the commit
+message gave the Discord id and the code. So the sign-in without a client
+secret, the server's id, the GitHub token and the redirect all work. That is
+one sign-in by one member. The file was a test and was then deleted from
+the private repo at the owner's request (it remains in that repo's
+history). Not tried by a person: someone who is not a member, a second
+labeller, the `reopen/` folder, a pass running out, sending the same video
+again, or any refusal.
 
 - **Without a sign-in nothing can be labelled,** and that includes the owner
   labelling gold from a video file. Labels already kept in the browser can

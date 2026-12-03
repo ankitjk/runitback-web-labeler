@@ -39,7 +39,7 @@ no log of who sent what beyond the files in the repo.
 | Discord id | Yes, privately: in the path and commit message of each file sent to the private repo (the one place the id and the handle appear together), and inside the pass in the person's own browser |
 | Handle (the code) | Yes: in the label files, which are public once RunItBack imports them |
 
-**Status (2026-12-03): deployed, and not yet used by a person.** The deployed
+**Status (2026-12-03): deployed, and used once, by the owner.** The deployed
 program is the code as of the first deployment; a later change here takes
 effect only at the next `npx wrangler deploy`, and one is waiting (the
 wording of the refusal for someone who is not in the server). It runs at
@@ -50,8 +50,12 @@ with stand-ins. On the deployed program, made-up requests sent from a
 terminal that day were answered as intended: the browser's pre-check allowed
 for the page's address; a sign-in with a made-up code refused after asking
 Discord; a sign-in for another page address refused; a check and a send with
-a made-up pass refused. A real sign-in, a real send and a write to the
-submissions repo have not been tried.
+a made-up pass refused. The owner then signed
+in and sent one file from the public page, and it was stored in the
+submissions repo as described above. It was a test and was deleted
+afterwards (it remains in that repo's history). Not tried by a person: a
+non-member, a second sender, the `reopen/` folder, a pass running out,
+sending the same video again, or any refusal.
 
 ## What it needs
 
@@ -68,9 +72,8 @@ submissions repo have not been tried.
 There is no Discord client secret: the sign-in uses the flow Discord's
 documentation describes for applications without one (authorization code
 with PKCE, where the code is traded with a `code_verifier` and no secret).
-**A real code has not been traded with Discord yet** (a made-up one was
-refused, as it should be). If Discord refuses a real one, look first at the
-"Public Client" switch on the application's OAuth2 page.
+Discord accepted it for the owner's sign-in on 2026-12-03. Whether the
+application's "Public Client" switch was on at the time was not recorded.
 
 ## Setting it up
 

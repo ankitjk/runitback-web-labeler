@@ -1,6 +1,6 @@
 // "Sign in with Discord", the parts that are plain text handling. The flow
-// Discord's documentation describes for an application with no secret (a
-// made-up code was refused as it should be; a real one is not yet tried): the authorization code
+// Discord's documentation describes for an application with no secret (it
+// worked for the owner's first sign-in, 2026-12-03): the authorization code
 // grant with PKCE. The page sends the person to Discord with a one-time
 // challenge; Discord sends them back with a one-time code; the receiving
 // program trades the code, together with the secret half of the challenge
