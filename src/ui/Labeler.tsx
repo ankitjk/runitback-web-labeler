@@ -9,7 +9,7 @@ import { check, trusted, watch } from '../core/guard';
 import { commandFor } from '../core/keys';
 import { PROJECT } from '../core/project';
 import { exampleUrl, type GroupField } from '../core/schema';
-import { describe } from '../core/segments';
+import { describe, segmentAt, type Segment } from '../core/segments';
 import * as session from '../core/session';
 import type { Recorder, Session } from '../core/session';
 import { frameAt, frameTime, roundTime, snapFrame } from '../core/time';
@@ -56,6 +56,8 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const [panel, setPanel] = useState<string | null>(null); // a class id, or 'guide'
   const [choosing, setChoosing] = useState<GroupField | null>(null);
   const [checking, setChecking] = useState(false); // the list of what would be refused is open
+  // The segment the playhead is on, found the way the edit keys find it; 'overlap' where two cover it.
+  const [under, setUnder] = useState<Segment | 'overlap' | null>(null);
 
   // The newest values, for the key handler and the drawing loop.
   const live = useRef({ state, player, fps, choosing, stride, checking });
@@ -340,6 +342,15 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         if (canvas && st) drawStrip(canvas, st);
       }
       if (p.playing() !== playingRef.current) setPlaying(p.playing());
+      let on: Segment | 'overlap' | null;
+      try {
+        const labels = session.currentGroup(s).labels;
+        const i = segmentAt(labels, frameTime(frame, f));
+        on = i === null ? null : labels[i] ?? null;
+      } catch {
+        on = 'overlap';
+      }
+      if (on !== underRef.current) setUnder(on);
       // Just after a jump a player may still report where it was: do not follow that back into the group it left.
       const sent = jumping.current;
       if (sent && (performance.now() > sent.until || Math.abs(frame - sent.frame) <= 2)) jumping.current = null;
@@ -351,6 +362,8 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   }, []);
   const guard = useRef(watch(source.id));
   const playingRef = useRef(playing);
+  const underRef = useRef(under);
+  underRef.current = under;
   playingRef.current = playing;
 
   const onStripClick = (windowSecs: number | null) => (e: MouseEvent) => {
@@ -373,7 +386,8 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const seconds = current ? session.secondsByClass(current) : new Map<string, number>();
   const total = [...seconds.values()].reduce((a, b) => a + b, 0) || 1;
   const shown = panel === 'guide' ? null : schema.classes.find((c) => c.id === panel);
-  const open = state?.pending?.kind === 'open' ? state.pending : null;
+  const pending = state?.pending ?? null;
+  const open = pending?.kind === 'open' ? pending : null;
 
   const leave = () => {
     const question = keepError
@@ -456,16 +470,31 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         </div>
         <div class="strip"><span>{cap(group)}</span><canvas ref={overview} onClick={onStripClick(null)} /></div>
         <div class="strip tall"><span>{CLOSEUP_SECS}s</span><canvas ref={closeup} onClick={onStripClick(CLOSEUP_SECS)} /></div>
-        <p class="pending">
-          {open ? <>Open label: <b style={{ color: colorOf(open.cls) }}>{open.cls}</b> from {open.start.toFixed(3)}s</>
-            : state?.pending?.kind === 'mark' ? <>Mark at {state.pending.start.toFixed(3)}s: press a class key</>
-            : state?.pending?.kind === 'change' ? <>Changing a class: press a class key</>
-            : <>No open label</>}
-        </p>
         <p class="status" role="status">{state?.message ?? ''}</p>
       </div>
 
       <div class="right">
+        <section class="current">
+          <h3>Current segment</h3>
+          <dl>
+            <dt>{pending?.kind === 'mark' ? 'Mark' : 'Start'}</dt>
+            <dd>{pending && pending.kind !== 'change' ? `${pending.start.toFixed(3)}s` : '--'}</dd>
+            <dt>Class</dt>
+            <dd>
+              {open ? <b><i style={{ background: colorOf(open.cls) }} />{open.cls}</b>
+                : pending?.kind === 'mark' ? '(press a class key to label from the mark to the playhead)'
+                : pending?.kind === 'change' ? '(press a class key to change the class)'
+                : '(press a class key to label)'}
+            </dd>
+            <dt>Playhead</dt>
+            <dd>
+              {under === 'overlap' ? 'where two segments overlap'
+                : under ? <>on <b><i style={{ background: colorOf(under.class) }} />{under.class}</b> {under.start_sec.toFixed(3)}s to {under.end_sec.toFixed(3)}s</>
+                : 'on an unlabelled part'}
+            </dd>
+          </dl>
+        </section>
+
         <section class="classes">
           <h3>Classes <button class="link" onClick={() => setPanel(panel === 'guide' ? null : 'guide')}>How to choose</button></h3>
           <ul>
