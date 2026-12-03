@@ -11,6 +11,18 @@ rest can be checked against the README and the git history.
 
 ## 2026-12-03
 
+- **The guide may name screens of the game.** It says the next game can be
+  started "on the Stage select or Character select screen", in the owner's
+  words. The rules review flagged it: "Stage" is also the name of a
+  per-game value in RunItBack's schema, and the schema's own text lists
+  those screens under one of its classes. The owner kept the words: they
+  name screens in the game, not a class, a value or a stage, and nothing
+  in the code depends on them. Class ids, value ids and stage names stay
+  out of the page's own text.
+- **The next game may be started anywhere in the break between two games.**
+  The owner's call: G does not have to be pressed at the exact moment the
+  next game starts, and the guide says so. The format only asks that games
+  follow one another without a gap or an overlap.
 - **The page has automated tests, with Playwright.** The owner asked for
   them and asked whether Playwright would help; choosing it, and replacing
   YouTube's player with a stand-in so the tests need no network and no

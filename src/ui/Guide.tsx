@@ -49,7 +49,9 @@ export function Guide({ schema, canSend = receiver !== '', onClose }: { schema?:
             Then press the key.
           </li>
           <li>
-            When the next {group} of the set begins, press <kbd>G</kbd> at that moment, then the key for what is on screen.
+            Between one {group} of the set and the next, press <kbd>G</kbd> once, then the key for what is on screen. Anywhere
+            in the break between the two will do (such as on the Stage select or Character select screen): it does not
+            have to be the exact moment the next {group} starts.
             {fields.length > 0 && <> Then set its {and(fields)} in the panel at the top right. Do this for the first {group} too.{needed.length > 0 && canSend && ` The labels cannot be sent without the ${and(needed)}.`}</>}
           </li>
           <li>
