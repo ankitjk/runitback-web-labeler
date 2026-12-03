@@ -39,12 +39,16 @@ no log of who sent what beyond the files in the repo.
 | Discord id | Yes, privately: in the path and commit message of each file sent to the private repo (the one place the id and the handle appear together), and inside the pass in the person's own browser |
 | Handle (the code) | Yes: in the label files, which are public once RunItBack imports them |
 
-**Status (2026-12-03): written and tested with stand-ins, never deployed.**
-The tests (`test/receiver.test.ts`) and a headless-Chrome trial (rerun after
-the handle became a code) play
-Discord and GitHub with stand-ins. Nothing here has been run against the real
-Discord, GitHub or Cloudflare. The page does not offer sign-in or sending
-until `RECEIVER_URL` in `src/core/project.ts` is set.
+**Status (2026-12-03): deployed, and not yet used by a person.** It runs at
+`https://runitback-labels.runitback.workers.dev`, and `RECEIVER_URL` in
+`src/core/project.ts` points the page at it. The tests
+(`test/receiver.test.ts`) and a headless-Chrome trial play Discord and GitHub
+with stand-ins. On the deployed program, made-up requests sent from a
+terminal that day were answered as intended: the browser's pre-check allowed
+for the page's address; a sign-in with a made-up code refused after asking
+Discord; a sign-in for another page address refused; a check and a send with
+a made-up pass refused. A real sign-in, a real send and a write to the
+submissions repo have not been tried.
 
 ## What it needs
 
@@ -61,15 +65,20 @@ until `RECEIVER_URL` in `src/core/project.ts` is set.
 There is no Discord client secret: the sign-in uses the flow Discord's
 documentation describes for applications without one (authorization code
 with PKCE, where the code is traded with a `code_verifier` and no secret).
-**This has not been tried against Discord yet.** If Discord refuses the
-trade, look first at the "Public Client" switch on the application's OAuth2
-page.
+**A real code has not been traded with Discord yet** (a made-up one was
+refused, as it should be). If Discord refuses a real one, look first at the
+"Public Client" switch on the application's OAuth2 page.
 
 ## Setting it up
 
-The `wrangler` commands below are from Cloudflare's documentation as read on
-2026-12-03. They have not been run for this project yet; this section will be
-corrected after the first deployment.
+The owner followed these steps on 2026-12-03. `npx wrangler login` and
+`npx wrangler deploy` were seen to run as written, with wrangler 4.170.0.
+The owner reports the rest done (the repo's token, the four
+`npx wrangler secret put` commands, the Discord redirect); the deployed
+program's answers show all four secrets are present, long enough and
+different, not that each holds the right value. Not run:
+`npx wrangler secret list`, `npx wrangler dev`, and the steps for `reopen/`
+further down.
 
 1. **The repo for the files.** A private GitHub repo with at least one commit,
    named as `SUBMISSIONS_REPO` says.
@@ -86,8 +95,12 @@ corrected after the first deployment.
    ```
    npx wrangler deploy
    ```
-   It prints the program's address, like
-   `https://runitback-labels.<your-subdomain>.workers.dev`.
+   The first time, it asks to register a `workers.dev` subdomain for the
+   account and what to call it. Type one word (letters, digits and dashes),
+   not an address. It then prints the program's address, like
+   `https://runitback-labels.<your-subdomain>.workers.dev`. The subdomain
+   names the whole Cloudflare account, and the page and the settings here
+   hold the address, so it is awkward to change later.
 5. **Give it its four secrets.** Each command asks for the value; paste it
    there, never into a file or a chat.
    ```
@@ -169,6 +182,10 @@ file anyway.
 - **`/check` is not limited either.** Each call asks GitHub once or twice with
   the storing token. Enough calls would use up that token's allowance, after
   which every check and send is refused until it resets: it fails closed.
+- **When this program cannot be reached,** nobody can sign in, and someone
+  already signed in cannot start or continue a video (except a gold file),
+  since the page asks it first. The same happens when Cloudflare's free daily allowance of requests
+  is used up. Labels kept in the browser can still be downloaded.
 - **Two people can start the same video at once.** Neither has sent anything
   yet, so neither is stopped; the second to send is refused then.
 - **Two files stored in the same second can collide.** The second is told to

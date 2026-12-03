@@ -12,10 +12,10 @@ export const TOOL = `${PROJECT} Labeler`;
 /** The Discord application people sign in with to send labels. Public by design: it is in every sign-in address. */
 export const DISCORD_CLIENT_ID = '1577958302288191549';
 /**
- * Where the receiving program (receiver/) is. Empty until it is deployed: the page then has no
- * way to send labels and does not offer one.
+ * Where the receiving program (receiver/) is. When this is empty the page has no way to sign
+ * anyone in or send labels, offers neither, and asks for a typed handle.
  */
-export const RECEIVER_URL = '';
+export const RECEIVER_URL = 'https://runitback-labels.runitback.workers.dev';
 
 /** RunItBack's schema. Its example stills sit beside it and are loaded from the same place. */
 export const SCHEMA_URL = 'https://raw.githubusercontent.com/ankitjk/RunItBack/main/label_format/schemas/runitback.json';
