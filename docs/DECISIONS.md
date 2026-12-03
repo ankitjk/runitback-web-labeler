@@ -11,6 +11,14 @@ rest can be checked against the README and the git history.
 
 ## 2026-12-03
 
+- **The page has automated tests, with Playwright.** The owner asked for
+  them and asked whether Playwright would help; choosing it, and replacing
+  YouTube's player with a stand-in so the tests need no network and no
+  video, is Claude's choice. The cost is that they test the page, not
+  YouTube: a change on YouTube's side still needs a check by hand. The
+  tests build the site with `VITE_RECEIVER_URL` set to a made-up address,
+  into `dist-page-tests/`; the published site is built apart from that,
+  into `dist/`, and neither workflow sets the variable itself.
 - **The stage and both characters are required on every labelled game.**
   Decided by the owner in RunItBack's session and passed on by it. This
   session built it on that word and committed it only after the owner

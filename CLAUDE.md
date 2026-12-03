@@ -154,6 +154,7 @@ Node 24 or newer (the tests workflow runs on Node 24). Install once with `npm in
 | `npm run dev` | Serves the page locally and reloads it when a file is saved |
 | `npm run check` | Type check, twice: the whole project, then `src/core` alone without the browser's types, so browser code in the format logic fails |
 | `npm test` | The tests (Vitest), including the shared cases and the receiving program |
+| `npm run test:page` | The tests of the page itself (Playwright, in `e2e/`): a real browser, with stand-ins for YouTube, the schema, the video list and the receiving program. Once per machine first: `npx playwright install chromium` |
 | `npm run build` | Builds the site into `dist/` |
 | `python3 scripts/check_secrets.py` | Scans every tracked file for keys and files that are never committed |
 | `npm run sync-cases` | Copies the shared files again from `~/Projects/RunItBack` at its `main` |
@@ -171,6 +172,7 @@ Where things are, when the name does not say:
 | `src/core/project.ts` | The addresses and ids the page is built with: the schema, the video list, the Discord client id, `RECEIVER_URL` |
 | `src/ui/` | The page (Preact). `Guide.tsx` is the "How to label" text: keep it true when a key or a screen changes |
 | `receiver/` | The receiving program, a Cloudflare Worker. Not part of the built site; it imports `src/core` |
+| `e2e/` | The page tests. `page.ts` holds the stand-ins; a request to anywhere else fails the test |
 | `measure/` | The timing measurement. Not part of the built site |
 
 A page with no receiving program's address asks for a typed handle and has no

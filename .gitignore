@@ -19,3 +19,8 @@ dist/
 
 # Python
 __pycache__/
+
+# The page tests: their own build of the site, and what a failed run leaves behind
+dist-page-tests/
+test-results/
+playwright-report/

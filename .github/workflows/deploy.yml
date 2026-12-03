@@ -48,6 +48,14 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The page itself, in a real browser. Every outside request is answered by a stand-in, so only
+      # this install step downloads anything.
+      - name: Browser for the page tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Page tests
+        run: npm run test:page
+
       # Only the built site (dist/) is published: no source, tests or measure/.
       - uses: actions/upload-pages-artifact@v5
         with:

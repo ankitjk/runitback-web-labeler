@@ -1,5 +1,6 @@
 # The checks, on every pull request and every push to main.
-# They need nothing outside this repo: no video, no network beyond installing packages.
+# They need nothing outside this repo: no video, no network beyond installing packages and the
+# browser the page tests run in.
 # The job is named "tests". Branch protection requires it by that name, so keep the name.
 name: tests
 
@@ -36,3 +37,11 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # The page itself, in a real browser. Every outside request is answered by a stand-in, so only
+      # this install step downloads anything.
+      - name: Browser for the page tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Page tests
+        run: npm run test:page

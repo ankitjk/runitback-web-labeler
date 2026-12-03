@@ -10,12 +10,14 @@
     "check": "tsc --noEmit && tsc --noEmit -p tsconfig.core.json",
     "test": "vitest run",
     "sync-cases": "node scripts/sync-label-format.mjs",
-    "check-cases": "node scripts/sync-label-format.mjs --check"
+    "check-cases": "node scripts/sync-label-format.mjs --check",
+    "test:page": "playwright test"
   },
   "dependencies": {
     "preact": "^11.2.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
