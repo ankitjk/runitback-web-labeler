@@ -1,7 +1,7 @@
 // "How to label": the page's own guide for someone who has never labelled
 // anything. It explains what to do and which keys do it. What each class
-// means is not here: that comes from RunItBack's schema and is shown in the
-// class list, with pictures. No class is named in this text.
+// means is not here: that comes from RunItBack's schema and opens in a window
+// from the class list, with pictures. No class is named in this text.
 //
 // Every instruction here is something the tool does as written: when the
 // keys or the screen change, change this with them.
@@ -47,7 +47,7 @@ export function Guide({ schema, canSend = receiver !== '', onClose }: { schema?:
           </li>
           <li>
             When the next {group} of the set begins, press <kbd>G</kbd> at that moment, then the key for what is on screen.
-            {fields.length > 0 && <> Set its {fields.join(' and ')} with the {fields.length > 1 ? 'buttons' : 'button'} at the top.</>}
+            {fields.length > 0 && <> Then set its {fields.length > 1 ? `${fields.slice(0, -1).join(', ')} and ${fields[fields.length - 1]}` : fields[0]} in the panel at the top right. Do this for the first {group} too.</>}
           </li>
           <li>
             Press <kbd>E</kbd> whenever you stop: at the very end, before you fix an earlier label, and before you close the
@@ -57,8 +57,8 @@ export function Guide({ schema, canSend = receiver !== '', onClose }: { schema?:
 
         <h3>Not sure which class it is?</h3>
         <p>
-          Click a class in the list to read what it means and see pictures of it. <b>How to choose</b>, above the list, explains
-          the close calls.
+          Click a class in the list: a window opens with what it means and pictures of it. <b>How to choose</b>, above the
+          list, explains the close calls.
         </p>
 
         <h3>Fixing a mistake</h3>

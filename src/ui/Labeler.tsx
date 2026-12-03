@@ -1,5 +1,5 @@
 // The labelling screen: the tool's own player controls around the video, the
-// two segment strips, the classes with their definitions, and the segment list.
+// two segment strips, the classes (their definitions open in a window), and the segment list.
 // Every key press becomes one function of core/session.ts.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fileName, fileText, GUIDE_SEEN_KEY, keep, keptAt } from '../core/autosave';
@@ -8,7 +8,7 @@ import { checkForImport, GOLD_MAX_UNLABELLED_SEC, goldGamesCounted, unlabelledSe
 import { check, trusted, watch } from '../core/guard';
 import { commandFor } from '../core/keys';
 import { PROJECT, TOOL } from '../core/project';
-import { exampleUrl, type GroupField } from '../core/schema';
+import { exampleUrl, matchingValues, type GroupField } from '../core/schema';
 import { describe, segmentAt, type Segment } from '../core/segments';
 import * as session from '../core/session';
 import type { Recorder, Session } from '../core/session';
@@ -36,6 +36,10 @@ const COMMANDS: [string, string][] = [
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(2).padStart(5, '0')}`;
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** "a", "a and b", "a, b and c". */
+const listed = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
+/** A group field with more values than this gets a box to type in, so one can be found without reading them all. */
+const LONG_LIST = 12;
 
 export function Labeler({ start, onExit }: { start: Start; onExit: (notice: string) => void }) {
   const { schema, schemaUrl, source, handle } = start;
@@ -55,8 +59,14 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const frozen = !!state?.stopped; // the player is showing another video: no control acts on it
   const [rate, setRate] = useState(1);
   const [playing, setPlaying] = useState(false);
-  const [panel, setPanel] = useState<string | null>(null); // a class id, or 'guide'
+  // An explanation shown in a pop-up: a class id, or 'guide' for the schema's "How to choose".
+  const [panel, setPanel] = useState<string | null>(null);
   const [choosing, setChoosing] = useState<GroupField | null>(null);
+  const [typed, setTyped] = useState(''); // what was typed into a long chooser to narrow it
+  const choose = (f: GroupField | null) => {
+    setTyped('');
+    setChoosing(f);
+  };
   const [checking, setChecking] = useState(false); // the list of what would be refused is open
   // The guide opens by itself the first time a video is opened in this browser; after that it is behind its button.
   const [guide, setGuide] = useState(() => remembered(GUIDE_SEEN_KEY) === '');
@@ -71,8 +81,8 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const [under, setUnder] = useState<Segment | 'overlap' | null>(null);
 
   // The newest values, for the key handler and the drawing loop.
-  const live = useRef({ state, player, fps, choosing, stride, checking, sending, guide });
-  live.current = { state, player, fps, choosing, stride, checking, sending, guide };
+  const live = useRef({ state, player, fps, choosing, stride, checking, sending, guide, panel });
+  live.current = { state, player, fps, choosing, stride, checking, sending, guide, panel };
 
   const colors = useMemo(() => new Map(schema.classes.map((c) => [c.id, c.color])), [schema]);
   const colorOf = (cls: string) => colors.get(cls) ?? UNKNOWN_CLASS;
@@ -251,25 +261,28 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
       const target = e.target as HTMLElement | null;
       // Typing in a field is not a command. The timeline is a field too, but it takes no typing.
       const typing = target && (/^(SELECT|TEXTAREA)$/.test(target.tagName) || (target instanceof HTMLInputElement && target.type !== 'range'));
-      // The guide: Esc closes it, also while the video is still loading. No key labels behind it, and the
+      // The guide, or an explanation: Esc closes it, also while the video is still loading. No key labels behind it, and the
       // other keys are left to the browser, so the arrow and page keys scroll it.
-      if (live.current.guide) {
-        if (e.key === 'Escape') closeGuide();
+      if (live.current.guide || live.current.panel) {
+        if (e.key === 'Escape') (live.current.guide ? closeGuide() : setPanel(null));
         // Tab would walk to the buttons behind the guide, and Ctrl+S would open the browser's own "save page".
         if (e.key === 'Tab' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's')) e.preventDefault();
         return;
       }
-      if (!p || !s || typing) return;
-      opening.current = null; // the person has taken over: nothing is held any more
+      if (!p || !s) return;
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      // Before the check for typing: Ctrl+S saves the labels from the chooser's box too.
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && key === 's') {
         e.preventDefault(); // or the browser offers to save the page itself
         return save();
       }
+      if (typing) return;
+      opening.current = null; // the person has taken over: nothing is held any more
       if (dialog) {
-        // While the chooser is open, only Esc does anything, so no key edits behind it.
+        // While a dialog is open, only Esc does anything here, so no key edits behind it. A long chooser's box takes
+        // its own typing, Enter and Esc: with the keyboard in it, this is not reached.
         if (key === 'Escape') {
-          setChoosing(null);
+          choose(null);
           setChecking(false);
           closeSending();
         }
@@ -297,14 +310,14 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         Delete: () => act(session.removeTarget),
         Backspace: () => act(session.removeTarget),
         Escape: () => {
-          setChoosing(null);
+          choose(null);
           setState((x) => (x ? session.cancel(x) : x));
         },
         g: () => act((x, t) => session.startNextGroup(x, t, roundTime(p.duration), schema.groupFields, group)),
       };
       const cls = classByKey.get(key);
       const field = fieldByKey.get(key);
-      const run = handlers[key] ?? (cls ? () => act((x, t) => session.pressClass(x, cls, t)) : field ? () => setChoosing(field) : null);
+      const run = handlers[key] ?? (cls ? () => act((x, t) => session.pressClass(x, cls, t)) : field ? () => choose(field) : null);
       if (!run) return;
       e.preventDefault();
       run();
@@ -433,22 +446,41 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     setState((x) => (x ? session.select(x, index >= 0 ? index : null) : x));
   };
 
-  // Bring an explanation into view when it is opened: the list scrolls, and it may be below the edge.
-  useEffect(() => {
-    if (panel) document.querySelector('.classes .definition')?.scrollIntoView({ block: 'nearest' });
-  }, [panel]);
-
   // Keep the selected row in view.
   const table = useRef<HTMLDivElement>(null);
   useEffect(() => {
     table.current?.querySelector('tr.selected')?.scrollIntoView({ block: 'nearest' });
   }, [state?.selected, state?.game]);
 
+  // A pop-up takes the keyboard when it opens: an explanation so the arrow and page keys scroll it, a long chooser so typing narrows it.
+  const explainBox = useRef<HTMLDivElement>(null);
+  const typeBox = useRef<HTMLInputElement>(null);
+  useEffect(() => explainBox.current?.focus(), [panel]);
+  useEffect(() => typeBox.current?.focus(), [choosing]);
+
   const current = state ? session.currentGroup(state) : null;
   const seconds = current ? session.secondsByClass(current) : new Map<string, number>();
   const total = [...seconds.values()].reduce((a, b) => a + b, 0) || 1;
   const pending = state?.pending ?? null;
   const open = pending?.kind === 'open' ? pending : null;
+
+  const explained = panel && panel !== 'guide' ? schema.classes.find((c) => c.id === panel) ?? null : null;
+  // An explanation covers the video, so the video waits while it is read.
+  const explain = (what: string) => {
+    player?.pause();
+    setPanel(what);
+  };
+  const valueName = (f: GroupField, id: unknown) => f.values.find((v) => v.id === id)?.name ?? String(id ?? f.default);
+  // The fields of this group still at the schema's default, and the same for every group, for the reminders.
+  const notSet = current ? session.fieldsAtDefault(current, schema.groupFields) : [];
+  const reminders = (state?.file.games ?? [])
+    .map((g) => ({ game: g.game_number, fields: session.fieldsAtDefault(g, schema.groupFields) }))
+    .filter((r) => r.fields.length > 0);
+  const offered = choosing ? matchingValues(choosing.values, typed) : [];
+  const pick = (f: GroupField, value: string) => {
+    setState((x) => (x ? session.setGroupField(x, f, value) : x));
+    choose(null);
+  };
 
   const leave = () => {
     const question = keepError
@@ -466,15 +498,8 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         {start.otherSchema && <span class="error" title={schemaUrl}>Not {PROJECT}'s schema</span>}
         <span>{source.id}</span>
         <span>{source.kind === 'youtube' ? `YouTube player${knownQuality(state?.by.quality) ? ` · ${qualityLabel(state?.by.quality ?? '')}` : ''}` : `Local file${player ? ` · ${player.quality()}` : ''}`}</span>
-        {current && <span>{cap(group)} {current.game_number} of {state?.file.games.length}</span>}
-        {current && schema.groupFields.map((f) => (
-          <button class="field" title={`Key ${f.key}`} onClick={() => setChoosing(f)}>
-            {f.name}: {f.values.find((v) => v.id === current[f.id])?.name ?? String(current[f.id] ?? f.default)} <kbd>{f.key}</kbd>
-          </button>
-        ))}
-        <button class="link" onClick={() => { player?.pause(); setGuide(true); }} title="What to do, and which keys do it">How to label</button>
+        <button class="help" onClick={() => { player?.pause(); setGuide(true); }} title="What to do, and which keys do it">How to label</button>
         <span class="grow" />
-        <span>{handle}</span>
         {state?.file.role === 'gold' && <span class="unsaved">Gold file</span>}
         {keepError ? <span class="error" role="alert">No copy is kept in this browser ({keepError}). Save to a file often.</span>
           : dirty ? <span class="unsaved">Not saved to a file yet. A copy is kept in this browser.</span>
@@ -538,6 +563,19 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
       </div>
 
       <div class="right">
+        {current && (
+          <section class="group">
+            <h3>{cap(group)} {current.game_number} of {state?.file.games.length}</h3>
+            {schema.groupFields.map((f) => (
+              <button class={`field${notSet.includes(f) ? ' unset' : ''}`} title={`Key ${f.key}`} onClick={() => choose(f)}>
+                <span>{f.name}</span>
+                <b>{valueName(f, current[f.id])}</b>
+                <kbd>{f.key}</kbd>
+              </button>
+            ))}
+            {notSet.length > 0 && <p class="remind">Remember to set the {listed(notSet.map((f) => f.name.toLowerCase()))} of this {group}.</p>}
+          </section>
+        )}
         <section class="current">
           <h3>Current segment</h3>
           <dl>
@@ -560,28 +598,15 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         </section>
 
         <section class="classes">
-          <h3>Classes <button class={`link${panel === 'guide' ? ' on' : ''}`} onClick={() => setPanel(panel === 'guide' ? null : 'guide')}>How to choose</button></h3>
-          {/* An explanation opens right where it was asked for, so it cannot be missed further down the list. */}
-          {panel === 'guide' && <div class="definition"><Markdown source={schema.guide || 'This schema has no guide.'} /></div>}
+          <h3>Classes <button class="link" onClick={() => explain('guide')} title="Opens the guide to the close calls">How to choose</button></h3>
           <ul>
             {schema.classes.map((c) => (
               <li>
-                <button class={panel === c.id ? 'on' : ''} onClick={() => setPanel(panel === c.id ? null : c.id)} title={panel === c.id ? 'Hide the definition' : 'Show the definition'} aria-expanded={panel === c.id}>
+                <button onClick={() => explain(c.id)} title="What this class means, with pictures" aria-haspopup="dialog">
                   <kbd>{c.key}</kbd><i style={{ background: c.color }} />{c.id}
                   <span class="secs">{seconds.get(c.id) ? `${(seconds.get(c.id) ?? 0).toFixed(1)}s` : ''}</span>
                   <span class="bar" style={{ width: `${((seconds.get(c.id) ?? 0) / total) * 100}%`, background: c.color }} />
                 </button>
-                {panel === c.id && (
-                  <div class="definition">
-                    <Markdown source={c.definition || 'This class has no definition.'} />
-                    {c.examples.map((ex) => (
-                      <figure>
-                        <img src={imageAddress(schemaUrl, ex.image)} alt={ex.caption} loading="lazy" onError={(e) => (e.currentTarget.style.display = 'none')} />
-                        <figcaption>{ex.caption}{ex.credit && <small> ({ex.credit})</small>}</figcaption>
-                      </figure>
-                    ))}
-                  </div>
-                )}
               </li>
             ))}
           </ul>
@@ -620,6 +645,30 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
 
       {guide && <Guide schema={schema} canSend={!!start.pass && !start.otherSchema} onClose={closeGuide} />}
 
+      {/* An explanation opens over the page, large enough to read and to see its pictures. */}
+      {panel && !guide && (
+        <div class="dialog" onClick={() => setPanel(null)}>
+          <div class="explain" ref={explainBox} tabIndex={-1} role="dialog" aria-label={explained ? explained.id : 'How to choose'} onClick={(e) => e.stopPropagation()}>
+            {explained
+              ? <h2><kbd>{explained.key}</kbd><i style={{ background: explained.color }} />{explained.id}</h2>
+              : <h2>How to choose</h2>}
+            {explained
+              ? <>
+                  <Markdown source={explained.definition || 'This class has no definition.'} />
+                  {explained.examples.map((ex) => (
+                    <figure>
+                      <img src={imageAddress(schemaUrl, ex.image)} alt={ex.caption} loading="lazy" onError={(e) => (e.currentTarget.style.display = 'none')} />
+                      <figcaption>{ex.caption}{ex.credit && <small> ({ex.credit})</small>}</figcaption>
+                    </figure>
+                  ))}
+                </>
+              : <Markdown source={schema.guide || 'This schema has no guide.'} />}
+            <button class="primary" onClick={() => setPanel(null)}>Close</button>
+            <p class="hint">Esc closes this.</p>
+          </div>
+        </div>
+      )}
+
       {sending && state && (
         <div class="dialog" onClick={closeSending}>
           <div class="check" onClick={(e) => e.stopPropagation()}>
@@ -638,8 +687,15 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
                         <ul>{unfinished.map((u) => <li>{cap(group)} {String(u.game)}: {u.seconds.toFixed(1)} seconds unlabelled</li>)}</ul>
                         <p>"Next unlabelled" (Shift+→) jumps to them. You can also send as it is.</p>
                       </>}
+                  {reminders.length > 0 && (
+                    <>
+                      <p>Not set yet:</p>
+                      <ul>{reminders.map((r) => <li>{cap(group)} {String(r.game)}: {listed(r.fields.map((f) => `${f.name.toLowerCase()} is still ${valueName(f, f.default)}`))}</li>)}</ul>
+                      <p>To set them, close this, go to that {group}, and use the panel at the top right. You can also send as it is.</p>
+                    </>
+                  )}
                   <p>The labels are sent under your code, {handle}. {PROJECT} keeps a private record that they came from your Discord account.</p>
-                  <button class="primary" onClick={() => void sendNow()}>Send{unfinished.length ? ' as it is' : ''}</button>
+                  <button class="primary" onClick={() => void sendNow()}>Send{unfinished.length || reminders.length ? ' as it is' : ''}</button>
                 </>)}
             {sending.step === 'sending' && <p>Sending…</p>}
             {sending.step === 'received' && (
@@ -686,16 +742,28 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
       )}
 
       {choosing && current && (
-        <div class="dialog" onClick={() => setChoosing(null)}>
-          <div onClick={(e) => e.stopPropagation()}>
+        <div class="dialog" onClick={() => choose(null)}>
+          <div class={`chooser${choosing.values.length > LONG_LIST ? ' long' : ''}`} onClick={(e) => e.stopPropagation()}>
             <h3>{choosing.name} of {group} {current.game_number}</h3>
-            {choosing.values.map((v) => (
-              <button
-                class={current[choosing.id] === v.id ? 'on' : ''}
-                onClick={() => { setState((x) => (x ? session.setGroupField(x, choosing, v.id) : x)); setChoosing(null); }}
-              >{v.name}</button>
-            ))}
-            <p>Esc closes this.</p>
+            {/* A long list is narrowed by typing: once something is typed, Enter takes the first one left. */}
+            {choosing.values.length > LONG_LIST && (
+              <input
+                type="text" ref={typeBox} value={typed} placeholder="Type to find one" aria-label={`Find a ${choosing.name.toLowerCase()}`}
+                onInput={(e) => setTyped(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') choose(null);
+                  if (e.key === 'Tab') e.preventDefault(); // the keyboard stays in the box: the buttons are for clicking
+                  if (e.key === 'Enter' && typed.trim() !== '' && offered[0]) pick(choosing, offered[0].id);
+                }}
+              />
+            )}
+            <div class="values">
+              {offered.map((v) => (
+                <button class={current[choosing.id] === v.id ? 'on' : ''} onClick={() => pick(choosing, v.id)}>{v.name}</button>
+              ))}
+              {offered.length === 0 && <p>Nothing matches.</p>}
+            </div>
+            <p>{choosing.values.length > LONG_LIST ? 'Type part of a name, then Enter takes the first one shown. ' : ''}Esc closes this.</p>
           </div>
         </div>
       )}

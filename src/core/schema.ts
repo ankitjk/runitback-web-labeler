@@ -195,3 +195,17 @@ export function exampleUrl(schemaUrl: string, image: string): string {
   const folder = filePath.slice(0, filePath.lastIndexOf('/') + 1);
   return host + folder + imagePath(image, 'The image path').split('/').map(encodeURIComponent).join('/');
 }
+
+/**
+ * The values of a group field that match what was typed, for a list too long to read through:
+ * names that start with it first, then names that contain it, each in the schema's order.
+ * Case, spaces and punctuation are ignored. Nothing typed gives every value.
+ */
+export function matchingValues<V extends { name: string }>(values: V[], typed: string): V[] {
+  const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const q = plain(typed);
+  if (q === '') return values;
+  const starts = values.filter((v) => plain(v.name).startsWith(q));
+  const contains = values.filter((v) => !plain(v.name).startsWith(q) && plain(v.name).includes(q));
+  return [...starts, ...contains];
+}
