@@ -2,7 +2,7 @@
 // two segment strips, the classes with their definitions, and the segment list.
 // Every key press becomes one function of core/session.ts.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { fileName, fileText, keep, keptAt } from '../core/autosave';
+import { fileName, fileText, GUIDE_SEEN_KEY, keep, keptAt } from '../core/autosave';
 import { saveFile, type LabelFile } from '../core/file';
 import { checkForImport, GOLD_MAX_UNLABELLED_SEC, goldGamesCounted, unlabelledSec, type Problem } from '../core/importCheck';
 import { check, trusted, watch } from '../core/guard';
@@ -18,8 +18,9 @@ import { Markdown } from './Markdown';
 import { createLocalPlayer, createYouTubePlayer, type Player } from './players';
 import type { Start } from './Setup';
 import { download } from './download';
+import { Guide } from './Guide';
 import { send } from './send';
-import { browserStore } from './storage';
+import { browserStore, remember, remembered } from './storage';
 import { drawStrip, timeAt, UNKNOWN_CLASS, type StripState } from './strip';
 
 const CLOSEUP_SECS = 10;
@@ -57,6 +58,12 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const [panel, setPanel] = useState<string | null>(null); // a class id, or 'guide'
   const [choosing, setChoosing] = useState<GroupField | null>(null);
   const [checking, setChecking] = useState(false); // the list of what would be refused is open
+  // The guide opens by itself the first time a video is opened in this browser; after that it is behind its button.
+  const [guide, setGuide] = useState(() => remembered(GUIDE_SEEN_KEY) === '');
+  const closeGuide = () => {
+    remember(GUIDE_SEEN_KEY, 'yes');
+    setGuide(false);
+  };
   // Sending the labels to the project: null when the dialog is closed.
   type Sending = { step: 'ask' } | { step: 'sending' } | { step: 'received'; at: string; labels: number; games: number } | { step: 'refused'; error: string; problems: Problem[] };
   const [sending, setSending] = useState<Sending | null>(null);
@@ -64,8 +71,8 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const [under, setUnder] = useState<Segment | 'overlap' | null>(null);
 
   // The newest values, for the key handler and the drawing loop.
-  const live = useRef({ state, player, fps, choosing, stride, checking, sending });
-  live.current = { state, player, fps, choosing, stride, checking, sending };
+  const live = useRef({ state, player, fps, choosing, stride, checking, sending, guide });
+  live.current = { state, player, fps, choosing, stride, checking, sending, guide };
 
   const colors = useMemo(() => new Map(schema.classes.map((c) => [c.id, c.color])), [schema]);
   const colorOf = (cls: string) => colors.get(cls) ?? UNKNOWN_CLASS;
@@ -244,6 +251,14 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
       const target = e.target as HTMLElement | null;
       // Typing in a field is not a command. The timeline is a field too, but it takes no typing.
       const typing = target && (/^(SELECT|TEXTAREA)$/.test(target.tagName) || (target instanceof HTMLInputElement && target.type !== 'range'));
+      // The guide: Esc closes it, also while the video is still loading. No key labels behind it, and the
+      // other keys are left to the browser, so the arrow and page keys scroll it.
+      if (live.current.guide) {
+        if (e.key === 'Escape') closeGuide();
+        // Tab would walk to the buttons behind the guide, and Ctrl+S would open the browser's own "save page".
+        if (e.key === 'Tab' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's')) e.preventDefault();
+        return;
+      }
       if (!p || !s || typing) return;
       opening.current = null; // the person has taken over: nothing is held any more
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -418,6 +433,11 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     setState((x) => (x ? session.select(x, index >= 0 ? index : null) : x));
   };
 
+  // Bring an explanation into view when it is opened: the list scrolls, and it may be below the edge.
+  useEffect(() => {
+    if (panel) document.querySelector('.classes .definition')?.scrollIntoView({ block: 'nearest' });
+  }, [panel]);
+
   // Keep the selected row in view.
   const table = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -427,7 +447,6 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const current = state ? session.currentGroup(state) : null;
   const seconds = current ? session.secondsByClass(current) : new Map<string, number>();
   const total = [...seconds.values()].reduce((a, b) => a + b, 0) || 1;
-  const shown = panel === 'guide' ? null : schema.classes.find((c) => c.id === panel);
   const pending = state?.pending ?? null;
   const open = pending?.kind === 'open' ? pending : null;
 
@@ -453,6 +472,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
             {f.name}: {f.values.find((v) => v.id === current[f.id])?.name ?? String(current[f.id] ?? f.default)} <kbd>{f.key}</kbd>
           </button>
         ))}
+        <button class="link" onClick={() => { player?.pause(); setGuide(true); }} title="What to do, and which keys do it">How to label</button>
         <span class="grow" />
         <span>{handle}</span>
         {state?.file.role === 'gold' && <span class="unsaved">Gold file</span>}
@@ -540,31 +560,31 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         </section>
 
         <section class="classes">
-          <h3>Classes <button class="link" onClick={() => setPanel(panel === 'guide' ? null : 'guide')}>How to choose</button></h3>
+          <h3>Classes <button class={`link${panel === 'guide' ? ' on' : ''}`} onClick={() => setPanel(panel === 'guide' ? null : 'guide')}>How to choose</button></h3>
+          {/* An explanation opens right where it was asked for, so it cannot be missed further down the list. */}
+          {panel === 'guide' && <div class="definition"><Markdown source={schema.guide || 'This schema has no guide.'} /></div>}
           <ul>
             {schema.classes.map((c) => (
               <li>
-                <button class={panel === c.id ? 'on' : ''} onClick={() => setPanel(panel === c.id ? null : c.id)} title="Show the definition">
+                <button class={panel === c.id ? 'on' : ''} onClick={() => setPanel(panel === c.id ? null : c.id)} title={panel === c.id ? 'Hide the definition' : 'Show the definition'} aria-expanded={panel === c.id}>
                   <kbd>{c.key}</kbd><i style={{ background: c.color }} />{c.id}
                   <span class="secs">{seconds.get(c.id) ? `${(seconds.get(c.id) ?? 0).toFixed(1)}s` : ''}</span>
                   <span class="bar" style={{ width: `${((seconds.get(c.id) ?? 0) / total) * 100}%`, background: c.color }} />
                 </button>
+                {panel === c.id && (
+                  <div class="definition">
+                    <Markdown source={c.definition || 'This class has no definition.'} />
+                    {c.examples.map((ex) => (
+                      <figure>
+                        <img src={imageAddress(schemaUrl, ex.image)} alt={ex.caption} loading="lazy" onError={(e) => (e.currentTarget.style.display = 'none')} />
+                        <figcaption>{ex.caption}{ex.credit && <small> ({ex.credit})</small>}</figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                )}
               </li>
             ))}
           </ul>
-          {panel === 'guide' && <div class="definition"><Markdown source={schema.guide || 'This schema has no guide.'} /></div>}
-          {shown && (
-            <div class="definition">
-              <h4><i style={{ background: shown.color }} />{shown.id}</h4>
-              <Markdown source={shown.definition || 'This class has no definition.'} />
-              {shown.examples.map((ex) => (
-                <figure>
-                  <img src={imageAddress(schemaUrl, ex.image)} alt={ex.caption} loading="lazy" onError={(e) => (e.currentTarget.style.display = 'none')} />
-                  <figcaption>{ex.caption}{ex.credit && <small> ({ex.credit})</small>}</figcaption>
-                </figure>
-              ))}
-            </div>
-          )}
         </section>
 
         <section class="segments">
@@ -597,6 +617,8 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
           <p>Strips: click to jump and select. Hatched = needs review, red = overlap, dark = unlabelled.</p>
         </section>
       </div>
+
+      {guide && <Guide schema={schema} canSend={!!start.pass && !start.otherSchema} onClose={closeGuide} />}
 
       {sending && state && (
         <div class="dialog" onClick={closeSending}>

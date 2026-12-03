@@ -48,6 +48,8 @@ const OURS = 'runitback-web-labeler:';
 const LABELS = `${OURS}labels:`;
 /** Where a handle the person typed is remembered (the page without a receiving program). Not the receiving program's secret of a similar name. */
 export const TYPED_HANDLE_KEY = `${OURS}handle`;
+/** Remembered once the guide has been shown by itself, so it is shown that way only the first time. */
+export const GUIDE_SEEN_KEY = `${OURS}guide-seen`;
 /** Where a Discord sign-in is remembered: the handle and the pass the receiving program gave. */
 export const SIGNIN_KEY = `${OURS}signin`;
 const keyFor = (videoId: string) => `${LABELS}${videoId}`;

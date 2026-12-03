@@ -194,6 +194,38 @@ again, or any refusal.
   file in a private repo under the sender's Discord id. What it refuses and
   its known limits are in its README.
 
+## The guide on the page
+
+**How to label**, on the first screen and at the top of the labelling
+screen, opens a short guide written for someone who has never labelled
+anything: what the job is, which keys do it, how to fix a mistake and how
+to finish. It opens by itself the first time a video is opened in a
+browser. It names no class: what each class means is in the class list,
+from RunItBack's schema. Tried once in headless Chrome 158 on macOS
+(2026-12-03, a build without sign-in served locally, YouTube mode, video
+`jNQXAC9IVRw`): it opened from both buttons, opened by itself the first
+time and not the second, closed with Esc and with its button, and a class
+key pressed while it was open made no label. Its steps were then followed
+by script, with the video paused throughout, in the same conditions: the
+first key, the next key, E, a wrong class changed, a wrong start moved,
+Ctrl+Z, Next unlabelled, and G followed by a key each did what the guide
+says. Not followed: its steps while the video is playing. Nobody has read it as a newcomer yet.
+
+Two things changed with it, tried in the same run:
+
+- **An explanation opens where it was asked for.** Clicking a class shows
+  its definition and pictures directly under it, and "How to choose" opens
+  directly under the heading, with the list scrolled so it is in view. They
+  used to open at the bottom of the list, where they were easy to miss.
+- **On YouTube, an arrow key no longer starts the video** when it has not
+  been played yet. YouTube's player starts playing when it is moved before
+  its first play; the page checks five times a second and pauses it again
+  once the player reports that it is playing. In the one run, the video was
+  still on its first frame two seconds after one arrow press, where before
+  the fix it was two seconds in and playing. The very first arrow press may
+  not move the frame shown, and a player that takes more than 5 seconds to
+  start is not caught.
+
 ## Videos that are not to be labelled
 
 This applies to everyone, signed in or not.
