@@ -13,6 +13,9 @@ node_modules/
 dist/
 .DS_Store
 .env
+.env.local
+.dev.vars
+.wrangler/
 
 # Python
 __pycache__/

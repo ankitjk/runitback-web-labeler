@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fileName, fileText, keep, keptAt } from '../core/autosave';
 import { saveFile, type LabelFile } from '../core/file';
-import { checkForImport, GOLD_MAX_UNLABELLED_SEC, goldGamesCounted } from '../core/importCheck';
+import { checkForImport, GOLD_MAX_UNLABELLED_SEC, goldGamesCounted, unlabelledSec, type Problem } from '../core/importCheck';
 import { check, trusted, watch } from '../core/guard';
 import { commandFor } from '../core/keys';
 import { PROJECT, TOOL } from '../core/project';
@@ -18,6 +18,7 @@ import { Markdown } from './Markdown';
 import { createLocalPlayer, createYouTubePlayer, type Player } from './players';
 import type { Start } from './Setup';
 import { download } from './download';
+import { send } from './send';
 import { browserStore } from './storage';
 import { drawStrip, timeAt, UNKNOWN_CLASS, type StripState } from './strip';
 
@@ -56,12 +57,15 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const [panel, setPanel] = useState<string | null>(null); // a class id, or 'guide'
   const [choosing, setChoosing] = useState<GroupField | null>(null);
   const [checking, setChecking] = useState(false); // the list of what would be refused is open
+  // Sending the labels to the project: null when the dialog is closed.
+  type Sending = { step: 'ask' } | { step: 'sending' } | { step: 'received'; at: string; labels: number; games: number } | { step: 'refused'; error: string; problems: Problem[] };
+  const [sending, setSending] = useState<Sending | null>(null);
   // The segment the playhead is on, found the way the edit keys find it; 'overlap' where two cover it.
   const [under, setUnder] = useState<Segment | 'overlap' | null>(null);
 
   // The newest values, for the key handler and the drawing loop.
-  const live = useRef({ state, player, fps, choosing, stride, checking });
-  live.current = { state, player, fps, choosing, stride, checking };
+  const live = useRef({ state, player, fps, choosing, stride, checking, sending });
+  live.current = { state, player, fps, choosing, stride, checking, sending };
 
   const colors = useMemo(() => new Map(schema.classes.map((c) => [c.id, c.color])), [schema]);
   const colorOf = (cls: string) => colors.get(cls) ?? UNKNOWN_CLASS;
@@ -168,6 +172,11 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     // The import also compares the file with its own copy of the video; the page does not have that copy.
     return { empty: false, problems: checkForImport(data, fileName(state.file), role, null, classIds), gold: role === 'gold' ? goldGamesCounted(data) : null };
   }, [state?.file, classIds]);
+  // The groups with more left unlabelled than counts as finished, for the question before sending.
+  const unfinished = useMemo(
+    () => (state ? state.file.games.map((g) => ({ game: g.game_number, seconds: unlabelledSec(g) })).filter((u) => u.seconds > GOLD_MAX_UNLABELLED_SEC) : []),
+    [state?.file],
+  );
   const refusals = useRef(0);
   refusals.current = sent.problems.length;
   // On a local file the rate is written into the label file, so it is never left at a default nobody confirmed.
@@ -184,6 +193,22 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     const open = s.pending?.kind === 'open' ? ` The open ${s.pending.cls} label is not in it: close it with E and save again.` : '';
     const refused = refusals.current > 0 ? ` ${PROJECT} would refuse this file (${refusals.current} problem(s)): press "Check file".` : '';
     setState((x) => (x ? { ...x, message: `Download of ${name} started: check that it arrived. The file must keep exactly this name, so rename it if your browser changed it.${open}${refused}` } : x));
+  };
+
+  /** Close the send dialog. While the file is on its way it stays open: the answer must be seen. */
+  const closeSending = () => {
+    if (live.current.sending?.step !== 'sending') setSending(null);
+  };
+  /** Send the labels as they are now, with the pass from the sign-in. */
+  const sendNow = async () => {
+    const s = live.current.state;
+    if (!s || !start.pass || live.current.sending?.step === 'sending') return; // a second click while it is on its way
+    live.current.sending = { step: 'sending' };
+    const name = fileName(s.file);
+    setSending({ step: 'sending' });
+    const out = await send(name, fileText(s.file), start.pass); // exactly what "Save file" would write
+    setSending(out.ok ? { step: 'received', at: out.receivedAt, labels: out.labels, games: out.games } : { step: 'refused', error: out.error, problems: out.problems });
+    if (out.ok) setState((x) => (x ? { ...x, message: `${PROJECT} received ${name}: ${out.labels} label(s).` } : x));
   };
 
   /** The playhead as a stored time: the start of the frame on screen. */
@@ -215,7 +240,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     const fieldByKey = new Map(schema.groupFields.map((f) => [f.key.toLowerCase(), f]));
     const onKey = (e: KeyboardEvent) => {
       const { player: p, fps: f, state: s } = live.current;
-      const dialog = live.current.choosing || live.current.checking;
+      const dialog = live.current.choosing || live.current.checking || live.current.sending;
       const target = e.target as HTMLElement | null;
       // Typing in a field is not a command. The timeline is a field too, but it takes no typing.
       const typing = target && (/^(SELECT|TEXTAREA)$/.test(target.tagName) || (target instanceof HTMLInputElement && target.type !== 'range'));
@@ -231,6 +256,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
         if (key === 'Escape') {
           setChoosing(null);
           setChecking(false);
+          closeSending();
         }
         return e.preventDefault();
       }
@@ -437,6 +463,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
           Check file{sent.problems.length ? ` (${sent.problems.length})` : ''}
         </button>
         <button class="primary" onClick={save} disabled={!state} title={`Ctrl+S. Downloads ${source.id}.json`}>Save file</button>
+        {start.pass && !start.otherSchema && <button onClick={() => setSending({ step: 'ask' })} disabled={!state} title={`Send these labels to ${PROJECT} when the video is finished`}>Complete</button>}
         <button onClick={leave}>Close video</button>
       </header>
 
@@ -570,6 +597,47 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
           <p>Strips: click to jump and select. Hatched = needs review, red = overlap, dark = unlabelled.</p>
         </section>
       </div>
+
+      {sending && state && (
+        <div class="dialog" onClick={closeSending}>
+          <div class="check" onClick={(e) => e.stopPropagation()}>
+            <h3>Send {fileName(state.file)} to {PROJECT}</h3>
+            {sending.step === 'ask' && (sent.empty ? <p>There are no labels to send yet.</p>
+              : state.pending?.kind === 'open' ? <p>The {state.pending.cls} label is still open. Close it with E first, so it is in what you send.</p>
+              : sent.problems.length > 0
+              ? <>
+                  <p>{PROJECT} would refuse these labels as they are now, so they are not sent:</p>
+                  <ul>{sent.problems.map((p) => <li>{p.message} <small>({p.code})</small></li>)}</ul>
+                </>
+              : <>
+                  {unfinished.length === 0 ? <p class="fine">Every {group} is labelled from start to end.</p>
+                    : <>
+                        <p>Send when the whole video is labelled. Parts are still unlabelled:</p>
+                        <ul>{unfinished.map((u) => <li>{cap(group)} {String(u.game)}: {u.seconds.toFixed(1)} seconds unlabelled</li>)}</ul>
+                        <p>"Next unlabelled" (Shift+→) jumps to them. You can also send as it is.</p>
+                      </>}
+                  <p>The labels are sent as you, {handle}, the Discord username you signed in with.</p>
+                  <button class="primary" onClick={() => void sendNow()}>Send{unfinished.length ? ' as it is' : ''}</button>
+                </>)}
+            {sending.step === 'sending' && <p>Sending…</p>}
+            {sending.step === 'received' && (
+              <p class="fine">
+                Received by {PROJECT} at {new Date(sending.at).toLocaleString()}: {sending.labels} label(s) in {sending.games} {group}(s). Thank you.
+                If you change the labels later, send them again: each send is kept.
+              </p>
+            )}
+            {sending.step === 'refused' && (
+              <>
+                <p class="error" role="alert">{sending.error}</p>
+                {sending.problems.length > 0 && <ul>{sending.problems.map((p) => <li>{p.message} <small>({p.code})</small></li>)}</ul>}
+                <button onClick={() => setSending({ step: 'ask' })}>Try again</button>
+              </>
+            )}
+            {sending.step !== 'sending' && <button onClick={closeSending}>Close</button>}
+            {sending.step !== 'sending' && <p>Esc closes this.</p>}
+          </div>
+        </div>
+      )}
 
       {checking && state && (
         <div class="dialog" onClick={() => setChecking(false)}>

@@ -10,6 +10,7 @@ import { loadSchema, type Schema } from '../core/schema';
 import { readRate } from '../core/time';
 import { bareId, videoId, watchUrl } from '../core/youtube';
 import { download } from './download';
+import { receiver, signedIn, signInWithDiscord, signOut, type SignedIn } from './send';
 import { browserStore, remember, remembered } from './storage';
 
 export type Source = { kind: 'youtube'; id: string } | { kind: 'local'; id: string; file: Blob | string };
@@ -28,7 +29,10 @@ export interface Start {
   /** True when the link named a schema that is not RunItBack's. */
   otherSchema: boolean;
   source: Source;
+  /** The handle written into the labels: the Discord username when signing in is required, else a name the person chose. */
   handle: string;
+  /** The pass from the Discord sign-in, which sends labels to the project. Null when the page has no receiving program. */
+  pass: string | null;
   /** The video's frame rate, when the link gives it (`fps=` in the address), now or when the kept copy was made. */
   fps: number | null;
   /** True when that rate is not in this link: it was remembered beside the kept copy from the link the copy was started with. */
@@ -110,7 +114,13 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
   // The link may name the video by its id; the field always holds a whole address. A video that is
   // already in the list above is continued from there, so the field is left for another one.
   const [video, setVideo] = useState(() => (linkId ? (copies.some((c) => c.id === linkId) ? '' : watchUrl(linkId)) : linkVideo));
+  // With a receiving program, a person signs in with Discord before anything else, and their Discord
+  // username is their handle. Without one (the page as a developer runs it), a handle is typed in.
+  const needSignIn = receiver !== '';
+  const [who, setWho] = useState<SignedIn | null>(() => (needSignIn ? signedIn() : null));
+  const [signing, setSigning] = useState<AbortController | null>(null); // a sign-in is under way
   const [handle, setHandle] = useState(remembered(HANDLE_KEY));
+  const ready = !needSignIn || who !== null;
   const [opened, setOpened] = useState<Labels | null>(null);
   const [from, setFrom] = useState<'kept' | 'file' | 'new' | null>(null); // null: not chosen yet
   const [error, setError] = useState(notice);
@@ -147,6 +157,20 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
     setError('');
   }
 
+  /** Sign in with Discord. Called straight from the click, so the small window may open. */
+  async function signIn() {
+    setError('');
+    const cancel = new AbortController();
+    setSigning(cancel);
+    try {
+      setWho(await signInWithDiscord(cancel.signal));
+    } catch (e) {
+      say(message(e));
+    } finally {
+      setSigning(null);
+    }
+  }
+
   /** Forget everything this page keeps in the browser, and start the page again. */
   function clear() {
     const store = browserStore();
@@ -159,7 +183,7 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
         + (unsaved ? ` ${unsaved} of them hold labels that were never saved to a file: those labels will be lost.` : '')
         + (unreadable ? ` ${unreadable} of them cannot be opened; "Download the kept copy" can still save them first.` : '');
     const tabs = copies.length ? ' Another tab or window that is labelling keeps its labels on screen, but stops keeping a copy.' : '';
-    if (!window.confirm(`${what}${tabs}\n\nIt also forgets your handle and starts this page again. Label files you already downloaded are not touched.\n\nClear?`)) return;
+    if (!window.confirm(`${what}${tabs}\n\nIt also forgets your ${needSignIn ? 'Discord sign-in' : 'handle'} and starts this page again. Label files you already downloaded are not touched.\n\nClear?`)) return;
     try {
       if (store) clearAll(store);
     } catch (e) {
@@ -189,6 +213,13 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
 
   /** The handle as it will be written, or null after saying what is wrong with it. */
   function handleOr(): string | null {
+    if (needSignIn) {
+      // The sign-in may have run out while this screen was open.
+      const now = signedIn();
+      if (now?.username !== who?.username) setWho(now);
+      if (!now) say('Your Discord sign-in has run out. Sign in again.');
+      return now?.username ?? null;
+    }
     try {
       return checkHandle(handle);
     } catch (e) {
@@ -222,8 +253,8 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
         throw new Error(`Could not load the list of classes from ${address}: ${message(e)}. Check your connection and try again.`);
       }
       const schema = loadSchema(data, address);
-      remember(HANDLE_KEY, name);
-      onStart({ schema, schemaUrl: address, otherSchema: overridden, source, handle: name, fps: rate.fps, fpsRemembered: rate.remembered, title, labels });
+      if (!needSignIn) remember(HANDLE_KEY, name);
+      onStart({ schema, schemaUrl: address, otherSchema: overridden, source, handle: name, pass: needSignIn ? signedIn(0)?.pass ?? null : null, fps: rate.fps, fpsRemembered: rate.remembered, title, labels });
     } catch (e) {
       say(message(e));
     } finally {
@@ -310,13 +341,34 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
       {otherSchema && <p class="error" role="note">This link uses a schema that is not {PROJECT}'s: {otherSchema}. Labels made with it may not be accepted by {PROJECT}.</p>}
 
       <section class="who">
-        <label>
-          Your handle
-          <input type="text" value={handle} onInput={(e) => setHandle(e.currentTarget.value)} placeholder="a made-up name" autocomplete="off" />
-          <small>Written into the label file on what you label. Label files are public: do not use your real name or an email address.</small>
-        </label>
+        {!needSignIn ? (
+          <label>
+            Your handle
+            <input type="text" value={handle} onInput={(e) => setHandle(e.currentTarget.value)} placeholder="a made-up name" autocomplete="off" />
+            <small>Written into the label file on what you label. Label files are public: do not use your real name or an email address.</small>
+          </label>
+        ) : who ? (
+          <p class="signedin">
+            Signed in with Discord as <b>{who.username}</b>.{' '}
+            <button type="button" class="link" disabled={busy} onClick={() => { signOut(); setWho(null); }}>Sign out</button>
+            <small>Your Discord username is written into the labels you make. Label files are public.</small>
+          </p>
+        ) : (
+          <>
+            <h2>Sign in to start</h2>
+            <p class="note">
+              Labelling is for members of {PROJECT}'s Discord server: only a member can sign in or send labels. Your Discord username is
+              written into the labels you make, and label files are public. {PROJECT} is told your username, your Discord id (kept privately
+              with each file you send) and that you are a member. It is not given your email address.
+            </p>
+            {signing
+              ? <p>Waiting for you to finish in the small Discord window. <button type="button" class="link" onClick={() => signing.abort()}>Cancel</button></p>
+              : <button type="button" class="primary big" onClick={() => void signIn()}>Sign in with Discord</button>}
+          </>
+        )}
       </section>
       {error && <p class="error" role="alert">{error}</p>}
+      {ready && <>
 
       {copies.length > 0 && (
         <section class="resume">
@@ -429,9 +481,10 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
         )}
       </details>
 
+      </>}
       <footer class="clear">
         <button type="button" class="quiet" disabled={busy} onClick={clear}>Clear</button>
-        <small>Starts this page again and forgets what it keeps in this browser: your handle and every kept copy of labels.</small>
+        <small>Starts this page again and forgets what it keeps in this browser: your {needSignIn ? 'Discord sign-in' : 'handle'} and every kept copy of labels.</small>
       </footer>
     </main>
   );

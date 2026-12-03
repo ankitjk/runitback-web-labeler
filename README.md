@@ -98,7 +98,9 @@ known to have used it.
   it is not a label file until it is repaired by hand.
 - You choose a handle on the first screen. It is written on every group you
   edit, with whether you labelled on YouTube or on a local file. Label files
-  are public, so use a made-up name; an email address is refused.
+  are public, so use a made-up name; an email address is refused. (Once
+  signing in is turned on, the handle is your Discord username instead: see
+  "Signing in and sending labels".)
 - A label file is refused, with the reason, when it is for another video,
   uses a class the schema does not have, holds an email address as a handle,
   is a gold file opened on the YouTube player, or states a video length more
@@ -110,6 +112,43 @@ known to have used it.
 - On a local file, when the browser cannot measure the frame rate, you must
   choose it before the first label. On YouTube it is a setting you choose,
   shown with a warning, and it is not written into the file.
+
+## Signing in and sending labels
+
+**Written, tested with stand-ins, and not turned on** (as of 2026-12-03). The
+public page does not show any of this until the receiving program is
+deployed and its address is set in `src/core/project.ts`.
+
+- **Sign in with Discord first.** The first screen then starts with one
+  button. Only a member of RunItBack's Discord server can sign in or send
+  labels (the receiving program checks; the page alone could be worked
+  around, which gets as far as labelling but not sending). Your
+  Discord username becomes your handle: it is written into the labels you
+  make, and label files are public. The page says this before you sign in.
+  RunItBack is told your username, your Discord id (kept privately with each
+  file you send) and that you are a member, and is not given your email
+  address.
+- **The sign-in happens in a small window** and is remembered in the browser
+  for 7 days. The page never holds a Discord token: a separate small program,
+  the receiving program ([receiver/](receiver/README.md)), checks the sign-in
+  with Discord and gives the page a pass.
+- **Complete** on the labelling screen sends the labels. It refuses while a
+  label is open or while RunItBack's import would refuse the file, shows how
+  much of each game is unlabelled, and says "received" only when the
+  receiving program answers that it stored the file. Each send is kept;
+  nothing is replaced. Saving to a file still works as before.
+- **The receiving program checks everything again** and stores an accepted
+  file in a private repo under the sender's Discord id. What it refuses and
+  its known limits are in its README.
+
+Tried once on a built page in headless Chrome 158 on macOS (2026-12-03,
+video `XUkRx6CpL04`, a local video file), with a stand-in receiving program
+on the same machine running the real code, and Discord and GitHub played by
+the script: a non-member refused, a refusal at Discord, a member signed in,
+the username written as the handle, a file received and stored with the same
+text as the kept copy, a pass that is not valid refused, and signing out.
+**Not tried:** the real Discord, GitHub or Cloudflare, a normal browser, or a
+person.
 
 ## Plan
 

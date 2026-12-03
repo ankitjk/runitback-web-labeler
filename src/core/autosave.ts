@@ -48,6 +48,8 @@ const OURS = 'runitback-web-labeler:';
 const LABELS = `${OURS}labels:`;
 /** Where the handle is remembered. */
 export const HANDLE_KEY = `${OURS}handle`;
+/** Where a Discord sign-in is remembered: the username and the pass the receiving program gave. */
+export const SIGNIN_KEY = `${OURS}signin`;
 const keyFor = (videoId: string) => `${LABELS}${videoId}`;
 
 function ourKeys(store: ListedStore): string[] {

@@ -184,3 +184,11 @@ tr.selected td { outline: 2px solid #fff; outline-offset: -2px; }
 .dialog .check .fine { color: var(--good); }
 .dialog button.on { border-color: var(--accent); }
 .dialog p { margin: 4px 0 0; color: var(--dim); font-size: 12px; }
+
+/* The small window a Discord sign-in comes back to. */
+.signed { margin: 3rem auto; max-width: 24rem; padding: 0 1rem; text-align: center; color: var(--dim); }
+.dialog .check p.error { color: var(--bad); }
+.setup p.signedin { margin: 0; }
+.setup p.signedin button.link { font-size: inherit; }
+.setup > section.who h2 { margin-bottom: 0.4rem; }
+.setup > section.who .big { margin-top: 0.4rem; }

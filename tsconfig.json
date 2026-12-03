@@ -22,6 +22,7 @@
   "include": [
     "src",
     "test",
+    "receiver",
     "vite.config.ts"
   ]
 }
