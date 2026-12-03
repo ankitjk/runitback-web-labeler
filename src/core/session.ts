@@ -424,21 +424,28 @@ export function undo(s: Session): Session {
 }
 
 /**
- * Where the next unlabelled stretch starts: the first one that starts after `after`, or, when
- * there is none, the first one in the file (`wrapped`). Null when nothing is unlabelled.
+ * The unlabelled stretches of a file, in order of time: every part of a group that no label covers.
  * A stretch shorter than `shortest` seconds does not count: less than a frame cannot be labelled.
  */
-export function nextUnlabelled(file: LabelFile, after: number, shortest: number): { time: number; wrapped: boolean } | null {
-  const starts: number[] = [];
+export function unlabelledParts(file: LabelFile, shortest: number): { start: number; end: number }[] {
+  const parts: { start: number; end: number }[] = [];
   for (const g of file.games) {
     let covered = g.start_sec; // everything in the group before this is labelled
     for (const seg of [...g.labels].sort((x, y) => x.start_sec - y.start_sec)) {
-      if (seg.start_sec - covered >= shortest) starts.push(covered);
+      if (seg.start_sec - covered >= shortest) parts.push({ start: covered, end: seg.start_sec });
       covered = Math.max(covered, seg.end_sec);
     }
-    if (g.end_sec - covered >= shortest) starts.push(covered);
+    if (g.end_sec - covered >= shortest) parts.push({ start: covered, end: g.end_sec });
   }
-  starts.sort((x, y) => x - y);
+  return parts.sort((x, y) => x.start - y.start);
+}
+
+/**
+ * Where the next unlabelled stretch starts: the first one that starts after `after`, or, when
+ * there is none, the first one in the file (`wrapped`). Null when nothing is unlabelled.
+ */
+export function nextUnlabelled(file: LabelFile, after: number, shortest: number): { time: number; wrapped: boolean } | null {
+  const starts = unlabelledParts(file, shortest).map((p) => p.start);
   const first = starts[0];
   if (first === undefined) return null;
   const next = starts.find((t) => t > after);
@@ -446,8 +453,10 @@ export function nextUnlabelled(file: LabelFile, after: number, shortest: number)
 }
 
 /**
- * The jump to the next unlabelled part: the session as it is after the jump, and the time to show
- * (null when there is no jump). `near` is how far before a part's start the player may sit and
+ * The jump to an unlabelled part: the session as it is after the jump, and the time to show
+ * (null when there is no jump). From inside an unlabelled part it goes to that part's start, so
+ * the hole a deleted label leaves is reached first; from its start, or from a label, it goes to
+ * the next part that starts later, and after the last one back to the first. `near` is how far before a part's start the player may sit and
  * still be at it: a player does not always land on the frame it was sent to.
  * No label changes. The jump is refused while a label is open, or a mark or a change is pending,
  * because moving to another group would close or drop it.
@@ -458,6 +467,12 @@ export function jumpToUnlabelled(s: Session, now: number, near: number, shortest
   if (s.pending) return stay('Finish what you started, or cancel it with Esc, before jumping.');
   // Stored times are rounded to 4 decimals, so two neighbouring frames can be up to 0.00005 s further apart than a frame.
   const reach = near + 1e-4;
+  const parts = unlabelledParts(s.file, shortest);
+  // Sitting at any part's start, or just before it, is being at that part: two parts touch where a group ends.
+  const atAStart = parts.some((p) => Math.abs(p.start - now) <= reach);
+  // The last part takes its own end, as the last group does.
+  const inside = atAStart ? undefined : parts.find((p, i) => p.start < now && (now < p.end || i === parts.length - 1));
+  if (inside) return { session: { ...follow(s, inside.start, name), message: `At ${inside.start.toFixed(3)}s, where this unlabelled part starts.` }, time: inside.start };
   const gap = nextUnlabelled(s.file, now + reach, shortest);
   if (!gap) return stay(`Nothing is unlabelled: every ${name} is labelled from its start to its end.`);
   const at = `${gap.time.toFixed(3)}s`;
