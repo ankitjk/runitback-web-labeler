@@ -623,6 +623,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
             {sending.step === 'received' && (
               <p class="fine">
                 Received by {PROJECT} at {new Date(sending.at).toLocaleString()}: {sending.labels} label(s) in {sending.games} {group}(s). Thank you.
+                {' '}{PROJECT} checks them against its own copy of the video before using them.
                 If you change the labels later, send them again: each send is kept.
               </p>
             )}

@@ -140,8 +140,11 @@ deployed and its address is set in `src/core/project.ts`.
 - **Complete** on the labelling screen sends the labels. It refuses while a
   label is open or while RunItBack's import would refuse the file, shows how
   much of each game is unlabelled, and says "received" only when the
-  receiving program answers that it stored the file. Each send is kept;
-  nothing is replaced. Saving to a file still works as before. Labels only
+  receiving program answers that it stored the file. Received is not the
+  same as used: RunItBack compares the labels with its own copy of the
+  video before using them, which the receiving program cannot do, and the
+  page says so. Each send is kept; nothing is replaced. Saving to a file still
+  works as before. Labels only
   count as yours, and can only be sent, once at least one game carries your
   code: labels made before you signed in, or opened from someone else's
   file, need any change made while signed in first.
