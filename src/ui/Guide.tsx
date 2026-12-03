@@ -17,6 +17,9 @@ import { receiver } from './send';
 export function Guide({ schema, canSend = receiver !== '', onClose }: { schema?: Schema; canSend?: boolean; onClose: () => void }) {
   const group = schema?.groupName ?? 'game';
   const fields = schema?.groupFields.map((f) => f.name.toLowerCase()) ?? [];
+  // The ones the schema requires before the labels can be sent.
+  const needed = schema?.groupFields.filter((f) => f.required).map((f) => f.name.toLowerCase()) ?? [];
+  const and = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0] ?? '');
   // The guide is taller than a small window: it takes the keyboard, so the arrow and page keys scroll it.
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.focus(), []);
@@ -47,7 +50,7 @@ export function Guide({ schema, canSend = receiver !== '', onClose }: { schema?:
           </li>
           <li>
             When the next {group} of the set begins, press <kbd>G</kbd> at that moment, then the key for what is on screen.
-            {fields.length > 0 && <> Then set its {fields.length > 1 ? `${fields.slice(0, -1).join(', ')} and ${fields[fields.length - 1]}` : fields[0]} in the panel at the top right. Do this for the first {group} too.</>}
+            {fields.length > 0 && <> Then set its {and(fields)} in the panel at the top right. Do this for the first {group} too.{needed.length > 0 && canSend && ` The labels cannot be sent without the ${and(needed)}.`}</>}
           </li>
           <li>
             Press <kbd>E</kbd> whenever you stop: at the very end, before you fix an earlier label, and before you close the

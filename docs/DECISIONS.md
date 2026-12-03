@@ -11,6 +11,14 @@ rest can be checked against the README and the git history.
 
 ## 2026-12-03
 
+- **The stage and both characters are required on every labelled game.**
+  Decided by the owner in RunItBack's session and passed on by it; this
+  session did not hear it from the owner directly. The page refuses to
+  send, the receiving program and RunItBack's import refuse the file, and
+  saving work in progress is never blocked. The schema says which values
+  are required (`required: true`), so the code names none. The stage gains
+  an "Other" value so a labeller is never made to pick a wrong one. This
+  replaces the reminder, decided earlier the same day, for required values.
 - **Characters are to be recorded as player 1's and player 2's, as a record
   of coverage only.** The owner does not plan to use them except to see which
   characters have labelled games, so as to choose what to label next.

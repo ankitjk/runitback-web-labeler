@@ -187,8 +187,8 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
     const data = saveFile(state.file);
     const role = state.file.role === 'gold' ? 'gold' : 'training';
     // The import also compares the file with its own copy of the video; the page does not have that copy.
-    return { empty: false, problems: checkForImport(data, fileName(state.file), role, null, classIds, start.benchmarkVideoIds), gold: role === 'gold' ? goldGamesCounted(data) : null };
-  }, [state?.file, classIds]);
+    return { empty: false, problems: checkForImport(data, fileName(state.file), role, null, classIds, start.benchmarkVideoIds, schema.groupFields), gold: role === 'gold' ? goldGamesCounted(data) : null };
+  }, [state?.file, classIds, schema]);
   // The groups with more left unlabelled than counts as finished, for the question before sending.
   const unfinished = useMemo(
     () => (state ? state.file.games.map((g) => ({ game: g.game_number, seconds: unlabelledSec(g) })).filter((u) => u.seconds > GOLD_MAX_UNLABELLED_SEC) : []),
@@ -473,8 +473,10 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
   const valueName = (f: GroupField, id: unknown) => f.values.find((v) => v.id === id)?.name ?? String(id ?? f.default);
   // The fields of this group still at the schema's default, and the same for every group, for the reminders.
   const notSet = current ? session.fieldsAtDefault(current, schema.groupFields) : [];
+  // A required one is not a reminder: with a label in its group, the check refuses the file until it is set.
+  const mustSet = sent.problems.some((p) => p.code === 'required_field_not_set');
   const reminders = (state?.file.games ?? [])
-    .map((g) => ({ game: g.game_number, fields: session.fieldsAtDefault(g, schema.groupFields) }))
+    .map((g) => ({ game: g.game_number, fields: session.fieldsAtDefault(g, schema.groupFields).filter((f) => !f.required) }))
     .filter((r) => r.fields.length > 0);
   const offered = choosing ? matchingValues(choosing.values, typed) : [];
   const pick = (f: GroupField, value: string) => {
@@ -573,7 +575,13 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
                 <kbd>{f.key}</kbd>
               </button>
             ))}
-            {notSet.length > 0 && <p class="remind">{notSet.length === 1 ? `Remember to set the ${notSet[0]?.name.toLowerCase()} of this ${group}.` : `Remember to set these for this ${group}.`}</p>}
+            {notSet.length > 0 && (
+              <p class="remind">
+                {notSet.length === 1 ? `Remember to set the ${notSet[0]?.name.toLowerCase()} of this ${group}.` : `Remember to set these for this ${group}.`}
+                {/* Said only of the project's own schema: another schema's labels are not sent to it at all. */}
+                {notSet.some((f) => f.required) && !start.otherSchema && ` ${PROJECT} takes no ${group} that has labels without ${notSet.filter((f) => f.required).length === 1 ? 'it' : 'them'}.`}
+              </p>
+            )}
           </section>
         )}
         <section class="current">
@@ -679,6 +687,7 @@ export function Labeler({ start, onExit }: { start: Start; onExit: (notice: stri
               ? <>
                   <p>{PROJECT} would refuse these labels as they are now, so they are not sent:</p>
                   <ul>{sent.problems.map((p) => <li>{p.message} <small>({p.code})</small></li>)}</ul>
+                  {mustSet && <p>To set what is not set: close this, go to that {group}, and use the panel at the top right. Your work is kept meanwhile, and "Save file" still works.</p>}
                 </>
               : <>
                   {unfinished.length === 0 ? <p class="fine">Every {group} is labelled from start to end.</p>

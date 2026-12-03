@@ -4,7 +4,9 @@
 // This follows `check_label_file` in RunItBack's tools/import_labels.py, and
 // is tested against the same shared cases (test/label_format/cases/import/).
 // The problem codes are RunItBack's. When the two disagree, RunItBack's
-// import is the one that decides; these checks only warn.
+// import is the one that decides; these checks only warn. The messages are
+// this tool's own wording: a per-group field is called by its name where the
+// schema gives one, since a labeller reads them, and by its id otherwise.
 //
 // It reads the JSON as it would be sent, not a loaded file, so it sees what
 // RunItBack will see. It agrees with the Python on well-formed files, which
@@ -69,13 +71,42 @@ export function goldGamesCounted(data: unknown): unknown[] {
     .map((g) => g.game_number);
 }
 
+/** A per-group field of the schema, as far as the import looks at it. A schema's group field fits; so does a case's. */
+export interface FieldRule {
+  id: string;
+  /** What a labeller reads. Used in the message when given. */
+  name?: string;
+  default: string;
+  values: { id: string }[];
+  required?: boolean;
+}
+
+/**
+ * A group's per-group fields against the schema's: a value the field does not list, or a required one
+ * not set. A missing key reads as the field's default. Required is checked only for a group with labels.
+ */
+export function fieldProblems(game: Json, groupFields: FieldRule[]): Problem[] {
+  const problems: Problem[] = [];
+  const n = game.game_number;
+  for (const f of groupFields) {
+    const value = Object.hasOwn(game, f.id) ? game[f.id] : f.default;
+    if (!f.values.some((v) => v.id === value)) {
+      problems.push({ code: 'field_value_not_in_schema', message: `game ${n}: ${f.name ?? f.id} is ${JSON.stringify(value)}, which the schema does not list` });
+    } else if (f.required && value === f.default && list(game.labels).length > 0) {
+      problems.push({ code: 'required_field_not_set', message: `game ${n}: ${f.name ?? f.id} is not set` });
+    }
+  }
+  return problems;
+}
+
 /**
  * Every reason RunItBack would refuse to import `data` as `role`; empty when
  * there is none. `video` is RunItBack's copy of the video: with null, the
  * three comparisons against it are left out, because only RunItBack can make them.
  * `benchmarkVideoIds` are the videos RunItBack is measured on (none when not given).
+ * `groupFields` are the schema's per-group fields; none are checked when it is empty.
  */
-export function checkForImport(data: unknown, fileName: string, role: Role, video: VideoFacts | null, classes: string[], benchmarkVideoIds: string[] = []): Problem[] {
+export function checkForImport(data: unknown, fileName: string, role: Role, video: VideoFacts | null, classes: string[], benchmarkVideoIds: string[] = [], groupFields: FieldRule[] = []): Problem[] {
   const problems: Problem[] = [];
   const add = (code: string, message: string) => problems.push({ code, message });
   const file: Json = isObject(data) ? data : {};
@@ -97,6 +128,7 @@ export function checkForImport(data: unknown, fileName: string, role: Role, vide
     for (const handle of Array.isArray(g.labelled_by) ? g.labelled_by : []) {
       if (String(handle).includes('@')) add('handle_looks_like_email', `game ${n}: labelled_by holds an email address; use a handle`);
     }
+    for (const p of fieldProblems(g, groupFields)) problems.push(p);
   }
 
   const fileRole = file.role ?? null;

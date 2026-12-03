@@ -241,6 +241,18 @@ the explanations small in the side column:
   for this game." when there are several). "Complete" lists them for
   every game before sending. It reminds and refuses nothing: the default
   can be the right answer.
+- **A value the schema marks as required must be set before sending.**
+  Decided on 2026-12-03, after the reminder was built, and written for
+  RunItBack's schema once it requires the stage and both characters (its
+  pull request, not merged when this was written). In a game that has at
+  least one label, a required value still at its default stops "Complete":
+  the window names the game and the value and offers no "Send". The
+  receiving program refuses the same file. "Save file" and the copy kept in
+  the browser are never stopped, so work in progress is not blocked. A
+  value that is not required keeps the reminder. The check is the page's
+  copy of RunItBack's import check, which gains two reasons:
+  `required_field_not_set`, and `field_value_not_in_schema` for a value
+  the schema does not list.
 - **A long list of values can be narrowed by typing.** A value with more
   than 12 choices opens with a box to type in; names that start with what
   was typed come first, and once something is typed Enter takes the first. This is for the
@@ -271,7 +283,15 @@ set the first, and Esc closed it. The schema in RunItBack's pull request
 merged then) was tried the same way: it loaded, the panel showed the stage
 and both characters, and typing found one of its 87 values. With that schema, in a
 window of 1700 by 1013 pixels, 12 of the 14 classes showed without
-scrolling. Not
+scrolling. The refusal was tried once more in the same conditions, with
+that branch's schema put in place of the published one inside the test
+browser: with one label and nothing set, "Complete" listed the stage and
+both characters for game 1 and offered no "Send", while "Save file" still
+started a download; with all three set, "Send" was offered. RunItBack's
+seven new import cases were run against this repo's check from that
+branch on the same day and passed; they are not in the copy here until its pull request
+is merged. Not tried there: a real send, and the receiving program's
+refusal other than in its tests. Not
 tried: any of it by a person, and a smaller window.
 
 ## Videos that are not to be labelled
