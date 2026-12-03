@@ -21,7 +21,7 @@ export interface Kept {
   inAFile: boolean;
 }
 
-const keyFor = (videoId: string) => `web-labeler:labels:${videoId}`;
+const keyFor = (videoId: string) => `runitback-web-labeler:labels:${videoId}`;
 
 /** Keep a copy. Throws when the browser refuses (storage full or turned off). */
 export function keep(store: Store, file: LabelFile, keptAt: string, inAFile: boolean): void {
