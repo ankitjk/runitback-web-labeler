@@ -11,6 +11,7 @@ import { readRate } from '../core/time';
 import { benchmarkVideoIds, blockedReasons, loadVideoList } from '../core/videos';
 import { bareId, videoId, watchUrl } from '../core/youtube';
 import { download } from './download';
+import { Guide } from './Guide';
 import { receiver, refusalFor, signedIn, signInWithDiscord, signOut, videosUrl, type SignedIn } from './send';
 import { browserStore, remember, remembered } from './storage';
 
@@ -128,7 +129,17 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
   const [from, setFrom] = useState<'kept' | 'file' | 'new' | null>(null); // null: not chosen yet
   const [error, setError] = useState(notice);
   const [busy, setBusy] = useState(false);
+  const [guide, setGuide] = useState(false);
   const id = videoId(video);
+  useEffect(() => {
+    if (!guide) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setGuide(false);
+      if (e.key === 'Tab') e.preventDefault(); // or Tab walks to the buttons behind the guide
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [guide]);
   // An error is shown under the handle box, near the top: bring it into view wherever the click was,
   // each time something is refused, also when the message is the same as last time.
   const [refused, setRefused] = useState(0);
@@ -358,7 +369,8 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
           <h1>{TOOL}</h1>
           <p>
             Label a Super Smash Bros. Ultimate set for {PROJECT}: mark what is happening on screen, game by game.
-            The video plays from YouTube and is never uploaded.
+            The video plays from YouTube and is never uploaded.{' '}
+            <button type="button" class="link" onClick={() => setGuide(true)}>How to label</button>
           </p>
         </div>
       </header>
@@ -509,6 +521,7 @@ export function Setup({ onStart, notice }: { onStart: (start: Start) => void; no
       </details>
 
       </>}
+      {guide && <Guide onClose={() => setGuide(false)} />}
       <footer class="clear">
         <button type="button" class="quiet" disabled={busy} onClick={clear}>Clear</button>
         <small>Starts this page again and forgets what it keeps in this browser: your {needSignIn ? 'Discord sign-in' : 'handle'} and every kept copy of labels.</small>

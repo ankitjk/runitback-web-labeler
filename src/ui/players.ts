@@ -135,8 +135,18 @@ export async function createYouTubePlayer(container: HTMLElement, id: string): P
 
   // A click on the embedded player gives it the keyboard. Take it back, so the
   // tool's keys keep working.
+  // YouTube's player starts playing when it is moved before it has ever played. A move is not a
+  // request to play: when that happens, pause it again on the frame it was sent to.
+  let moved: { seconds: number; until: number } | null = null;
   const refocus = window.setInterval(() => {
     if (document.activeElement instanceof HTMLIFrameElement) document.activeElement.blur();
+    if (moved && performance.now() > moved.until) moved = null;
+    if (moved && yt.getPlayerState() === 1) {
+      const { seconds } = moved;
+      moved = null;
+      yt.pauseVideo();
+      yt.seekTo(seconds, true);
+    }
   }, 200);
 
   return {
@@ -145,10 +155,20 @@ export async function createYouTubePlayer(container: HTMLElement, id: string): P
     time: () => yt.getCurrentTime(),
     // The time YouTube reports lies inside the frame it shows (measured; see the README).
     frame: (fps) => Math.floor(yt.getCurrentTime() * fps + 1e-6),
-    seekFrame: (n, fps) => yt.seekTo((clampFrame(n, fps, duration) + 0.5) / fps, true),
-    play: () => yt.playVideo(),
+    seekFrame: (n, fps) => {
+      const seconds = (clampFrame(n, fps, duration) + 0.5) / fps;
+      const state = yt.getPlayerState();
+      if (state === -1 || state === 5) moved = { seconds, until: performance.now() + 5000 }; // not started, or only cued
+      else if (moved) moved.seconds = seconds; // moved again while that first move is still settling
+      yt.seekTo(seconds, true);
+    },
+    play: () => {
+      moved = null; // the person asked for it
+      yt.playVideo();
+    },
     pause: () => yt.pauseVideo(),
-    playing: () => yt.getPlayerState() === 1 || yt.getPlayerState() === 3,
+    // While a first move is being settled the player may report playing; nobody asked it to, and it is about to be paused.
+    playing: () => !moved && (yt.getPlayerState() === 1 || yt.getPlayerState() === 3),
     state: () => (yt.getPlayerState() === 1 ? 'playing' : yt.getPlayerState() === 2 ? 'paused' : 'other'),
     setRate: (rate) => yt.setPlaybackRate(rate),
     quality: () => yt.getPlaybackQuality() ?? '',

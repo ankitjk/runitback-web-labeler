@@ -169,7 +169,7 @@ Where things are, when the name does not say:
 |---|---|
 | `src/core/` | All logic that is not the page: the format, the edits (`session.ts`: every key press is one function), the checks, the kept copy. No browser code |
 | `src/core/project.ts` | The addresses and ids the page is built with: the schema, the video list, the Discord client id, `RECEIVER_URL` |
-| `src/ui/` | The page (Preact) |
+| `src/ui/` | The page (Preact). `Guide.tsx` is the "How to label" text: keep it true when a key or a screen changes |
 | `receiver/` | The receiving program, a Cloudflare Worker. Not part of the built site; it imports `src/core` |
 | `measure/` | The timing measurement. Not part of the built site |
 
