@@ -338,6 +338,59 @@ describe('the receiving program', () => {
       expect(JSON.stringify(body)).not.toMatch(/gh-secret|submissions\//);
     });
 
+    describe('telling the owner', () => {
+      const HOOK = 'https://discord.com/api/webhooks/1234567890/aB-c_D';
+      const hooked = (answer: () => Response = () => new Response(null, { status: 204 })) => world({ 'discord.com/api/webhooks/': answer });
+      const told = (calls: Call[]) => calls.filter((c) => c.url.includes('/webhooks/'));
+
+      it('posts one message to the channel after the file is stored, with the handle and never the Discord id', async () => {
+        const out = await run(post('/submit', { name: NAME, text: await mine(), pass: await aPass() }), hooked(), { ...env, NOTIFY_WEBHOOK: HOOK });
+        expect(out.status).toBe(200);
+        expect(out.calls.map((c) => `${c.init?.method ?? 'GET'} ${new URL(c.url).host}`)).toEqual(['GET schema.example', 'GET videos.example', 'GET api.github.com', 'PUT api.github.com', 'POST discord.com']);
+        const [message] = told(out.calls);
+        expect(message!.url).toBe(HOOK);
+        const sent = JSON.parse(String(message!.init?.body)) as { content: string; allowed_mentions: unknown };
+        const handle = await handleFor(DISCORD_ID, HKEY);
+        expect(sent.content).toBe(`Labels received: 1 label(s) in 1 game(s), from ${handle}.\nVideo: https://www.youtube.com/watch?v=${ID}\nStored in: <https://github.com/someone/submissions/tree/HEAD/submissions/${ID}>`);
+        expect(sent.allowed_mentions).toEqual({ parse: [] });
+        // It carries a time limit, since the labeller is waiting for the answer.
+        expect(message!.init?.signal).toBeInstanceOf(AbortSignal);
+        expect(String(message!.init?.body)).not.toContain(DISCORD_ID);
+        expect(String(message!.init?.body)).not.toContain('gh-secret');
+        expect(JSON.stringify(out.body)).not.toContain('webhooks');
+      });
+
+      it('posts nothing when no address is set, or the address is not a Discord webhook', async () => {
+        for (const address of [undefined, '', 'https://example.com/api/webhooks/1/a', 'https://discord.com.example/api/webhooks/1/a', 'http://discord.com/api/webhooks/1/a', `${HOOK}/slack?x=1`]) {
+          const out = await run(post('/submit', { name: NAME, text: await mine(), pass: await aPass() }), hooked(), { ...env, NOTIFY_WEBHOOK: address });
+          expect(out.status).toBe(200);
+          expect(told(out.calls)).toHaveLength(0);
+        }
+      });
+
+      it('still says the file was received when the message cannot be posted', async () => {
+        for (const answer of [() => new Response('{}', { status: 404 }), () => new Response('{}', { status: 429 }), () => { throw new Error('no network'); }]) {
+          const out = await run(post('/submit', { name: NAME, text: await mine(), pass: await aPass() }), hooked(answer), { ...env, NOTIFY_WEBHOOK: HOOK });
+          expect(out.status).toBe(200);
+          expect(out.body?.ok).toBe(true);
+          expect(told(out.calls)).toHaveLength(1);
+        }
+      });
+
+      it('posts nothing for a file that was refused or could not be stored', async () => {
+        const hookEnv = { ...env, NOTIFY_WEBHOOK: HOOK };
+        const bad = await mine(file({}, [{ start_sec: 0, end_sec: 20, class: 'flying' }]));
+        const refused = await run(post('/submit', { name: NAME, text: bad, pass: await aPass() }), hooked(), hookEnv);
+        expect(refused.status).toBe(422);
+        const unstored = world({ 'discord.com/api/webhooks/': () => new Response(null, { status: 204 }), '/contents/submissions/': (init) => new Response('{}', { status: init?.method === 'PUT' ? 409 : 404 }) });
+        const failed = await run(post('/submit', { name: NAME, text: await mine(), pass: await aPass() }), unstored, hookEnv);
+        expect(failed.status).toBe(502);
+        const check = await run(post('/check', { video: ID, pass: await aPass() }), hooked(), hookEnv);
+        expect(check.status).toBe(200);
+        for (const out of [refused, failed, check]) expect(told(out.calls)).toHaveLength(0);
+      });
+    });
+
     it('is not stored without a good pass', async () => {
       for (const pass of ['', 'made.up', await makePass({ id: DISCORD_ID, handle: 'rib-aaaaaaaaaa', exp: NOW - 1 }, KEY), await makePass({ id: '1', handle: 'x', exp: NOW + 1000 }, 'another key, long enough to be one')]) {
         const out = await submit({ pass });

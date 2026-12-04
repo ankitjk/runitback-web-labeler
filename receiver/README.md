@@ -28,7 +28,9 @@ the labelling page:
   checks are made again when a file arrives.
 
 It runs on Cloudflare as a Worker. It keeps no data of its own: no database,
-no log of who sent what beyond the files in the repo.
+no log of who sent what beyond the files in the repo. When the owner has set
+a Discord channel to be told (below), each message there is a second record
+of which handle sent which video.
 
 **What is kept about a person, and where:**
 
@@ -37,12 +39,12 @@ no log of who sent what beyond the files in the repo.
 | Discord username | No. Discord sends it at sign-in; it is not used, stored or passed on |
 | Email address | No. Discord is not asked for it |
 | Discord id | Yes, privately: in the path and commit message of each file sent to the private repo (the one place the id and the handle appear together), and inside the pass in the person's own browser |
-| Handle (the code) | Yes: in the label files, which are public once RunItBack imports them |
+| Handle (the code) | Yes: in the label files, which are public once RunItBack imports them, and in the owner's Discord channel when one is set to be told of each file |
 
-**Status (2026-12-03): deployed, and used once, by the owner.** The deployed
-program is the code as of the first deployment; a later change here takes
-effect only at the next `npx wrangler deploy`, and one is waiting (the
-wording of the refusal for someone who is not in the server). It runs at
+**Status (2026-12-04): deployed, and used by the owner only.** A change here
+takes effect only at the next `npx wrangler deploy`. Cloudflare lists the
+latest deployment at 2026-12-04 19:00 UTC, made by the owner from their
+machine while it held the code that tells a Discord channel. It runs at
 `https://runitback-labels.runitback.workers.dev`, and `RECEIVER_URL` in
 `src/core/project.ts` points the page at it. The tests
 (`test/receiver.test.ts`) and a headless-Chrome trial play Discord and GitHub
@@ -53,7 +55,8 @@ Discord; a sign-in for another page address refused; a check and a send with
 a made-up pass refused. The owner then signed
 in and sent one file from the public page, and it was stored in the
 submissions repo as described above. It was a test and was deleted
-afterwards (it remains in that repo's history). Not tried by a person: a
+afterwards (it remains in that repo's history). On 2026-12-04 the owner sent
+a second test file, which was stored and deleted the same way. Not tried by a person: a
 non-member, a second sender, the `reopen/` folder, a pass running out,
 sending the same video again, or any refusal.
 
@@ -68,6 +71,7 @@ sending the same video again, or any refusal.
 | `GITHUB_TOKEN` | A token that may write to the submissions repo and nothing else | a secret |
 | `SESSION_KEY` | A long random text that signs the passes | a secret |
 | `HANDLE_KEY` | A different long random text that turns a Discord id into a handle. **Never change it**: every handle would change | a secret |
+| `NOTIFY_WEBHOOK` | Optional. A Discord webhook's address: the channel it belongs to is told each time a file is stored | a secret |
 
 There is no Discord client secret: the sign-in uses the flow Discord's
 documentation describes for applications without one (authorization code
@@ -136,6 +140,43 @@ run `npx wrangler dev` here, with the four secrets and an
 `http://localhost:5173/`) in `receiver/.dev.vars` (not committed). The
 deployed program does not accept a local page.
 
+## Being told when a file arrives
+
+Optional. A Discord webhook is an address Discord gives for one channel: a
+message posted to that address appears in the channel. With one set, the
+program posts a message there each time it stores a file:
+
+```
+Labels received: 412 label(s) in 3 game(s), from rib-4k7q2m9xab.
+Video: https://www.youtube.com/watch?v=<video id>
+Stored in: <the video's folder in the submissions repo>
+```
+
+It holds the sender's handle and never their Discord id; who the handle is
+can be read in the submissions repo. Anyone who can read the channel sees
+which videos arrive, so make it a channel only you can see.
+
+1. In Discord, make a private channel in a server you own. Open the
+   channel's settings (the cog beside its name), Integrations, Webhooks,
+   New Webhook, then Copy Webhook URL.
+2. From this folder, run the command and paste the address when it asks.
+   Never put the address in a file or a chat: whoever has it can post in
+   that channel.
+   ```
+   npx wrangler secret put NOTIFY_WEBHOOK
+   ```
+3. Send a file from the page: the message should appear within seconds.
+
+If the address leaks, delete the webhook in Discord and make a new one. To
+stop the messages: `npx wrangler secret delete NOTIFY_WEBHOOK`.
+
+The owner followed steps 1 to 3 on 2026-12-04 and reports that it worked;
+the message itself was seen by the owner only. Cloudflare then listed
+`NOTIFY_WEBHOOK` among the secrets, and the test file was in the submissions
+repo. Not tried: a message that Discord refuses, on the deployed program
+(the tests cover it with a stand-in), and `npx wrangler secret delete`,
+which wrangler 4.171.0 lists but which was not run.
+
 ## Opening a video for a second labeller
 
 A video that someone has sent is closed to everyone else. To have a second
@@ -169,6 +210,10 @@ file anyway.
   still send until their pass runs out, at most 7 days later. Their files are
   stored under their Discord id.
 - **No limit on how often one person sends.** Each send is one small commit.
+- **A message to the owner's channel can be lost.** If Discord refuses it or
+  does not answer within 5 seconds, or `NOTIFY_WEBHOOK` is not a Discord
+  webhook's address, nothing is posted and nothing says so. The file is
+  stored either way: the submissions repo is the record, not the channel.
 - **The handles inside a file are written by the page**, so they are only as
   trustworthy as a file anyone could edit. The receiving program checks that
   the sender's own handle is among them; the other handles are not checked

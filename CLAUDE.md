@@ -84,7 +84,8 @@ This file holds what to do and what not to do. Elsewhere:
 - **The key that makes handles is never changed.** Changing it changes
   everyone's handle.
 - **Secrets are set at Cloudflare** (the GitHub token, the two keys, the
-  Discord server's id) and never written in this repo or pasted into a chat.
+  Discord server's id, the webhook address that tells the owner a file
+  arrived) and never written in this repo or pasted into a chat.
 
 **Outside places**
 

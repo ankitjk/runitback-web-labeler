@@ -6,6 +6,7 @@
 //                 RunItBack's list of videos not to label, and not one someone else already sent.
 //   POST /submit  takes a label file with a pass and, if the video may be labelled and the file
 //                 passes RunItBack's checks, stores it in a private repo under the sender's Discord id.
+//                 If the owner set an address for it, a Discord channel is then told a file arrived.
 //
 // It runs on Cloudflare as a Worker (worker.ts). Everything it does is in this one function, which
 // takes the outside world (`fetch`, the clock) as arguments so the tests can stand in for it.
@@ -38,6 +39,12 @@ export interface Env {
   SCHEMA_URL?: string;
   /** The list of videos not to label. RunItBack's unless set. */
   VIDEOS_URL?: string;
+  /**
+   * Optional. A Discord webhook: an address Discord gives for one channel, and a message posted to it
+   * appears there. When set, the channel is told each time a file is stored. A secret: whoever has
+   * it can post in that channel.
+   */
+  NOTIFY_WEBHOOK?: string;
 }
 
 export interface Deps {
@@ -118,6 +125,36 @@ async function mayLabel(videoId: string, senderId: string, list: VideoList, repo
   if (reopened.ok) return;
   if (reopened.status !== 404) throw unchecked;
   throw new Refusal(409, 'Someone else has already sent labels for this video, and it has not been opened for a second labeller. Ask in the Discord server before labelling it.');
+}
+
+// Only an address of this shape is ever posted to, so a mistyped setting cannot send anything elsewhere.
+const WEBHOOK = /^https:\/\/(?:canary\.|ptb\.)?discord\.com\/api\/webhooks\/\d+\/[\w-]+$/;
+
+/**
+ * Tell the owner's Discord channel that a file was stored. The message holds what a label file
+ * already makes public (the video and the sender's handle), never the Discord id. The file is
+ * stored by now, so nothing here may fail the send: a message that cannot be posted is dropped.
+ */
+async function notify(env: Env, deps: Deps, repo: string, sent: { videoId: string; labels: number; games: number }, handle: string): Promise<void> {
+  const address = (env.NOTIFY_WEBHOOK ?? '').trim();
+  if (!WEBHOOK.test(address)) return;
+  const content = [
+    `Labels received: ${sent.labels} label(s) in ${sent.games} game(s), from ${handle}.`,
+    `Video: https://www.youtube.com/watch?v=${sent.videoId}`,
+    // The angle brackets stop Discord from drawing a preview of the link.
+    `Stored in: <https://github.com/${repo}/tree/HEAD/submissions/${sent.videoId}>`,
+  ].join('\n');
+  try {
+    await deps.fetch(address, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': AGENT },
+      // `allowed_mentions` with nothing in it: the message can never ping a person or a role.
+      body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+      signal: AbortSignal.timeout(5000), // the labeller is waiting for the answer
+    });
+  } catch {
+    // Dropped: the file is stored either way.
+  }
 }
 
 export async function receive(request: Request, env: Env, deps: Deps): Promise<Response> {
@@ -236,6 +273,7 @@ export async function receive(request: Request, env: Env, deps: Deps): Promise<R
     });
     if (stored.status !== 201) throw new Refusal(502, 'The file passed the checks but could not be stored. Nothing was kept: send it again in a minute, and save it to a file meanwhile.');
 
+    await notify(env, deps, repo, checked, sender.handle);
     return answer(200, { ok: true, video: checked.videoId, labels: checked.labels, games: checked.games, receivedAt: deps.now().toISOString() });
   } catch (e) {
     if (e instanceof Refusal) return answer(e.status, { ok: false, error: e.message, problems: e.problems });

@@ -21,6 +21,8 @@ KEY_PATTERNS = {
     "GitHub token": r"gh[pousr]_[0-9A-Za-z]{36,}",
     "AWS access key": r"AKIA[0-9A-Z]{16}",
     "private key": r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
+    # The address of a Discord channel's webhook: whoever has it can post there.
+    "Discord webhook": r"discord(?:app)?\.com/api/webhooks/\d{15,}/[0-9A-Za-z_-]{40,}",
 }
 # Files that must never be committed, checked here because `git add -f` gets past
 # .gitignore. Not the same list as .gitignore, which also holds build output.

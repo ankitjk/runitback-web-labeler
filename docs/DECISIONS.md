@@ -9,6 +9,19 @@ All decisions are the owner's unless an entry says otherwise. Some of the
 reasons were given in conversation and are written down nowhere else; the
 rest can be checked against the README and the git history.
 
+## 2026-12-04
+
+- **The owner is told in Discord when a file is received.** The owner asked
+  to be informed and chose Discord over an email from GitHub. The receiving
+  program posts one message to a private channel through a webhook (an
+  address Discord gives for one channel), after the file is stored. The
+  message holds the video, the counts and the sender's handle, never the
+  Discord id: a channel would be one more place for the id, and it is not
+  put there. The address is a secret set at Cloudflare and is
+  optional. Claude's choices: a message that cannot be posted is dropped
+  and the labeller is still told the file was received, since it was; and
+  the key scan refuses a webhook address in a commit.
+
 ## 2026-12-03
 
 - **The guide may name screens of the game.** It says the next game can be
